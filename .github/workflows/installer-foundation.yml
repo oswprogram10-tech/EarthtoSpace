@@ -37,7 +37,7 @@ jobs:
           mkdir -p reports
           xvfb-run -a pytest -v --junitxml=reports/installer-foundation-linux-junit.xml \
             tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py \
-            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_ci_report_guard.py tests/test_installer_dev_dependency_payload.py tests/test_installer_celestial_metadata.py tests/test_installer_celestial_acceptance.py tests/test_installer_metadata_hardening.py tests/test_installer_acceptance_evidence_r2.py tests/test_installer_acceptance_evidence_r3.py tests/test_installer_acceptance_evidence_r4.py
+            tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_ci_report_guard.py tests/test_installer_dev_dependency_payload.py tests/test_installer_celestial_metadata.py tests/test_installer_celestial_acceptance.py tests/test_installer_metadata_hardening.py tests/test_installer_acceptance_evidence_r2.py tests/test_installer_acceptance_evidence_r3.py tests/test_installer_acceptance_evidence_r4.py tests/test_m5d_body_slice.py
       - name: Stage approved tracked assets twice and require identical output
         run: |
           python tools/stage_release_assets.py --out "$RUNNER_TEMP/stage-a" --strict | tee reports/stage-a.txt
@@ -90,7 +90,7 @@ jobs:
           .venv\Scripts\python -m pip install -e ".[dev]" "pyinstaller==6.22.3"
       - name: Installer foundation tests on Windows
         shell: pwsh
-        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_ci_report_guard.py tests/test_installer_dev_dependency_payload.py tests/test_installer_celestial_metadata.py tests/test_installer_celestial_acceptance.py tests/test_installer_metadata_hardening.py tests/test_installer_acceptance_evidence_r2.py tests/test_installer_acceptance_evidence_r3.py tests/test_installer_acceptance_evidence_r4.py
+        run: .venv\Scripts\python -m pytest -v --junitxml=reports/installer-foundation-windows-junit.xml tests/test_installer_user_data.py tests/test_installer_stage_assets.py tests/test_installer_selftest.py tests/test_installer_lifecycle.py tests/test_installer_build_scripts.py tests/test_installer_save_continuity.py tests/test_installer_ui_save_paths.py tests/test_installer_dist_metadata.py tests/test_installer_numba_cache.py tests/test_installer_payload_audit.py tests/test_installer_ci_report_guard.py tests/test_installer_dev_dependency_payload.py tests/test_installer_celestial_metadata.py tests/test_installer_celestial_acceptance.py tests/test_installer_metadata_hardening.py tests/test_installer_acceptance_evidence_r2.py tests/test_installer_acceptance_evidence_r3.py tests/test_installer_acceptance_evidence_r4.py tests/test_m5d_body_slice.py
       - name: Build the stable candidate package (build_windows.ps1 -Target stable, no installer yet)
         shell: pwsh
         run: |
@@ -162,6 +162,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "the packaged S32 pair is not the committed blobs" }
           .venv\Scripts\python tools/ci_celestial_acceptance.py --dist dist/stable_app --out reports
           if ($LASTEXITCODE -ne 0) { throw "celestial acceptance rows on the package failed" }
+      - name: TEST-ONLY synthetic body slice on a disposable copy (never released) - isolated mode, exact files, refusals, audit refuses the 3 GLBs, package unchanged
+        shell: pwsh
+        run: |
+          .venv\Scripts\python -c "import json,pathlib,sys; d=pathlib.Path('dist/stable_app'); F=[p for p in d.rglob('*') if p.is_file()]; g=[p for p in F if p.suffix.lower() in ('.glb','.gltf')]; k=[p for p in F if p.suffix.lower() in ('.bsp','.bpc','.bds','.dsk','.tpc','.tls','.tf','.tsc')]; m=json.loads((d/'STAGE_MANIFEST.json').read_text(encoding='utf-8')); print('normal package: GLB',len(g),'kernels',len(k),'staged assets',m['totals']['files']); sys.exit(0 if not g and not k else 1)"
+          if ($LASTEXITCODE -ne 0) { throw "the normal package holds a model or kernel file" }
+          $commit = (git rev-parse HEAD).Trim()
+          $work = Join-Path $env:RUNNER_TEMP "ets-body-slice"
+          .venv\Scripts\python tools/stage_body_slice_test.py matrix --dist dist/stable_app --work $work --commit $commit --allow-native-not-run --damages linked-folder,ads,alias-name,twin-top,manifest-and-file,lod-swap --summary reports/body-slice-matrix.json
+          $code = $LASTEXITCODE
+          .venv\Scripts\python -c "import hashlib,pathlib,sys; d=pathlib.Path('dist/stable_app'); L=[hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(d).as_posix() for p in sorted(d.rglob('*')) if p.is_file()]; same=pathlib.Path('reports/stable-dist-SHA256SUMS.txt').read_text()=='\n'.join(L)+'\n'; print('release package unchanged by the synthetic copy:', same); sys.exit(0 if same else 1)"
+          if ($LASTEXITCODE -ne 0) { throw "the release package changed" }
+          Remove-Item -Recurse -Force $work
+          if ($code -ne 0) { throw "the synthetic body slice matrix failed (exit $code)" }
       - name: Locate Inno Setup without installing anything
         id: iscc
         shell: pwsh

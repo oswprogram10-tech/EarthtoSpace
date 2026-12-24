@@ -24,6 +24,7 @@ from pathlib import Path
 ENV_FLAG = "EARTHTOSPACE_SELFTEST"
 ENV_OUT = "EARTHTOSPACE_SELFTEST_OUT"
 ENV_ALLOW_REAL = "EARTHTOSPACE_SELFTEST_ALLOW_REAL"
+ENV_BODY_SLICE = "EARTHTOSPACE_SELFTEST_BODY_SLICE"  # draw | fallback | off: build/body_slice_selftest.py (staged test copy only)
 ENV_NONCE = "EARTHTOSPACE_SELFTEST_NONCE"  # echoed into the report: the caller proves the report is the one this run wrote
 REPORT_SCHEMA = "ets-installer-selftest/2"  # /2 (acceptance R2): adds build, requested_sky_case and nonce
 STATE_FILE = "selftest_state.json"  # sidecar in the user-data root: what start 1 recorded
@@ -793,6 +794,10 @@ def run_selftest(environ=None) -> int:
         if not env.get(user_paths.ENV_USER_DATA) and env.get(ENV_ALLOW_REAL) != "1":
             rep.add("isolated user-data folder is set", False, f"{user_paths.ENV_USER_DATA} is not set; refusing to touch real player data")
             code = 2
+        elif str(env.get(ENV_BODY_SLICE, "")).strip():  # TEST-ONLY synthetic body slice in a staged copy (never a release)
+            from build import body_slice_selftest
+
+            code = body_slice_selftest.run(env, rep, result, out=out)
         else:
             first = start == "1"
             result["paths"] = _step_paths(rep, env)
