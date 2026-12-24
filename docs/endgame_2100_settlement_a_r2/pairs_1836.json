@@ -1,0 +1,50 @@
+{
+ "2099w52": {
+  "own_opened": 6,
+  "same_record": 30,
+  "spliced": [
+   0,
+   0
+  ],
+  "signed_anew": [
+   0,
+   0
+  ]
+ },
+ "mid": {
+  "own_opened": 6,
+  "same_record": 6,
+  "spliced": [
+   24,
+   0
+  ],
+  "signed_anew": [
+   24,
+   0
+  ]
+ },
+ "settled": {
+  "own_opened": 6,
+  "same_record": 6,
+  "spliced": [
+   24,
+   0
+  ],
+  "signed_anew": [
+   24,
+   0
+  ]
+ },
+ "end": {
+  "own_opened": 6,
+  "same_record": 6,
+  "spliced": [
+   24,
+   0
+  ],
+  "signed_anew": [
+   0,
+   24
+  ]
+ }
+}
