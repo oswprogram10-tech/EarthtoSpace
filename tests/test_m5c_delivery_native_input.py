@@ -135,7 +135,11 @@ def test_real_input_held_or_waiting_while_the_contract_expires_orders_nothing(sc
     if not any(v["input"] for v in out.values()):
         pytest.skip("this desktop delivers no input to windows")
     for case, v in out.items():
-        assert len(v["input"]) >= 2 and v["down"] == (case != "waiting click"), (case, v)  # Windows did deliver the press
+        # Windows did deliver the press (and the release, unless the load had closed the window under the mouse by then)
+        kind = "Key" if case == "held space key" else "MouseButton"
+        want = [kind + "Press", kind + "Release"]
+        assert v["input"] == want or (case == "held over a load" and v["input"] == want[:1]), (case, v)
+        assert v["down"] == (case != "waiting click") and v["ratio"] == float(scale), (case, v)
         assert v["old orders"] == [], (case, v)
         assert v["new orders"] == [[2, 2 if case == "held over a load" else 1]], (case, v)
 
