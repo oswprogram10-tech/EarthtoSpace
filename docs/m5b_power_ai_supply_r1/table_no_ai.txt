@@ -1,0 +1,28 @@
+
+== long, 3380 weeks; averages a game, bases that fell are sums                                0                   P         MINE,OXYGEN       P,MINE,OXYGEN              DEMAND                CASH  DEMAND,MINE,OXYGEN
+games                                                3                   3                   3                   3                   3                   3                   3
+fell_mars_ceres_psyche                               0                   0                   0                   0                   0                   0                   0
+fell_moon                                            0                   0                   0                   0                   0                   0                   0
+fell_orbit                                           0                   0                   0                   0                   0                   0                   0
+fell_bennu                                           3                   3                   3                   3                   3                   3                   3
+fell_without_bennu                                   0                   0                   0                   0                   0                   0                   0
+first_fall_without_bennu                      3,380.00            3,380.00            3,380.00            3,380.00            3,380.00            3,380.00            3,380.00
+bases_under_half_of_start                            3                   3                   3                   3                   3                   3                   3
+people_end                                   37,675.00           39,768.00           37,675.00           39,768.00           37,675.00           39,768.00           37,675.00
+bases_over_1000                                   7.00                7.00                7.00                7.00                7.00                7.00                7.00
+power_short                                   3,311.00               72.00            3,311.00               72.00            3,311.00               72.00            3,311.00
+power_shown_short                                28.00               72.00               28.00               72.00            3,311.00               54.00            3,311.00
+power_hidden                                  3,283.00                0.00            3,283.00                0.00                0.00               18.00                0.00
+shown_need_off_mw                               195.00                0.00              195.00                0.00                0.00              195.00                0.00
+moon_reactor_levels                               6.00                6.00                6.00                6.00                6.00                6.00                6.00
+moon_mine_levels                                  4.00                4.00                4.00                4.00                4.00                4.00                4.00
+mine_highest                                      2.00                2.00                2.00                2.00                2.00                2.00                2.00
+life_support_highest                              2.00                2.00                2.00                2.00                2.00                2.00                2.00
+moon_mine_efficiency                              0.82                1.00                0.82                1.00                0.82                1.00                0.82
+ice_dug                                         328.85              370.20              328.85              370.20              328.85              370.20              328.85
+cargo_table_full_weeks                            0.00                0.00                0.00                0.00                0.00                0.00                0.00
+treasury_end                             54,174,592.00       52,791,228.00       54,174,592.00       52,791,228.00       54,174,592.00       52,791,228.00       54,174,592.00
+ms_a_week                                         2.60                2.46                2.48                2.75                3.68                3.08                2.79
+paired to 0, people_end: P: +2,093.00 +- 0.00 | MINE,OXYGEN: +0.00 +- 0.00 | P,MINE,OXYGEN: +2,093.00 +- 0.00 | DEMAND: +0.00 +- 0.00 | CASH: +2,093.00 +- 0.00 | DEMAND,MINE,OXYGEN: +0.00 +- 0.00
+paired to 0, fell_without_bennu: P: +0.00 +- 0.00 | MINE,OXYGEN: +0.00 +- 0.00 | P,MINE,OXYGEN: +0.00 +- 0.00 | DEMAND: +0.00 +- 0.00 | CASH: +0.00 +- 0.00 | DEMAND,MINE,OXYGEN: +0.00 +- 0.00
+paired to 0, fell_mars_ceres_psyche: P: +0.00 +- 0.00 | MINE,OXYGEN: +0.00 +- 0.00 | P,MINE,OXYGEN: +0.00 +- 0.00 | DEMAND: +0.00 +- 0.00 | CASH: +0.00 +- 0.00 | DEMAND,MINE,OXYGEN: +0.00 +- 0.00

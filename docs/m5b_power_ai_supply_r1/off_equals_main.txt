@@ -1,0 +1,11 @@
+# identical on main 3e2bf09 and this branch with everything OFF: scenario seed weeks ai, save bytes at half time, final state hash
+scenario_1836 777 520 all save 1adcae1fbb1dd0f3 hash 29265e67835542d8 resume same True people 24593516
+scenario_1836 42 520 all save 42788c74fe666f70 hash 6839c12cd7ce7bd3 resume same True people 24593041
+scenario_1836 777 520 off save c1827ed4b97d34a8 hash ee77a40c1deb56ca resume same True people 24581202
+scenario_1957 42 400 all save afec65060340e98e hash f5e2d957b5e2e41f resume same True people 5105288
+scenario_1957 777 400 all save 3b55495776a8d491 hash e94e4c2f84d87178 resume same True people 5105288
+scenario_1957 1000 400 all save 966270c4dccdc637 hash b337d00470148d9e resume same True people 5105288
+scenario_1957 777 400 off save 9b3d3f05122829a8 hash 783dabfb58959b7b resume same True people 5105310
+scenario_2035 777 400 all save 8e6e0f8e88cd4fca hash b39c43c971f65b6f resume same True people 5154072
+scenario_2035 42 400 off save 7e68d30ad4c3acf4 hash 9239f99c28a02e3d resume same True people 5154048
+# reference_hashes.py, 7 of 7 equal

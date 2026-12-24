@@ -1,0 +1,28 @@
+
+== seat, 3380 weeks; averages a game, bases that fell are sums                                0                   P         MINE,OXYGEN       P,MINE,OXYGEN
+games                                               18                  18                  18                  18
+fell_mars_ceres_psyche                              17                  20                  13                  15
+fell_moon                                            1                   5                   2                   1
+fell_orbit                                           5                   3                  10                   3
+fell_bennu                                           9                  12                   8                  10
+fell_without_bennu                                  23                  28                  25                  19
+first_fall_without_bennu                      2,885.83            2,631.33            3,042.94            2,979.17
+bases_under_half_of_start                           21                  32                  24                  24
+people_end                                   64,133.61           61,265.44           64,474.17           70,619.67
+bases_over_1000                                   6.78                6.22                6.67                6.67
+power_short                                   4,812.78              494.78            4,385.22              235.50
+power_shown_short                                47.61              494.78               16.17              235.50
+power_hidden                                  4,765.17                0.00            4,369.06                0.00
+shown_need_off_mw                               569.07                0.00              619.12                0.00
+moon_reactor_levels                               6.00                6.56                6.00                7.22
+moon_mine_levels                                  7.17                6.94               18.78               10.06
+mine_highest                                      4.00                4.00               13.28                6.94
+life_support_highest                              7.22                6.61                6.22                5.17
+moon_mine_efficiency                              0.89                0.93                0.72                0.98
+ice_dug                                         521.64              534.75              514.69              504.73
+cargo_table_full_weeks                           87.11               28.22               41.94               55.22
+treasury_end                            145,797,395.11      149,915,197.78      147,041,484.44      147,082,190.22
+ms_a_week                                         3.34                3.23                3.17                3.31
+paired to 0, people_end: P: -2,868.17 +- 4,208.56 | MINE,OXYGEN: +340.56 +- 6,003.83 | P,MINE,OXYGEN: +6,486.06 +- 4,626.45
+paired to 0, fell_without_bennu: P: +0.28 +- 0.41 | MINE,OXYGEN: +0.11 +- 0.48 | P,MINE,OXYGEN: -0.22 +- 0.37
+paired to 0, fell_mars_ceres_psyche: P: +0.17 +- 0.27 | MINE,OXYGEN: -0.22 +- 0.21 | P,MINE,OXYGEN: -0.11 +- 0.20
