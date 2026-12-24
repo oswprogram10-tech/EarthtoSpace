@@ -536,7 +536,7 @@ def test_official_reference_hashes_unchanged():
         if weeks != 120 or i not in (0, 2):
             continue
         h = str(run_headless(scenario, weeks=weeks, seed=seed, enable_m3=None, all_ai=all_ai)["state_hash"])
-        allowed = [official] + ([rh.CANDIDATES[i][0]] if i in rh.CANDIDATES else [])
+        allowed = [official] + [prefix for prefix, _ in rh.recorded_candidates(i)]
         assert any(h.startswith(p) for p in allowed), f"{scenario} {weeks}w seed {seed}: {h[:12]} not in {allowed}"
         checked += 1
     assert checked == 2

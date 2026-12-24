@@ -15,8 +15,8 @@ mismatch on another machine can be told apart from a code change.
 Usage:
     .venv\Scripts\python tools/reference_hashes.py [--quick] [--json out.json] [--check [--official]]
 
-OK = the official prefix; CANDIDATE = a reviewed-pending prefix recorded with its cause in CANDIDATES;
-MISMATCH = neither.
+OK = the official prefix; CANDIDATE = a reviewed-pending prefix recorded with its cause in CANDIDATES or, for the
+unmerged colony rules, in COLONY_R3_CANDIDATES (the printed cause says which); MISMATCH = none of them.
 """
 
 from __future__ import annotations
@@ -53,18 +53,34 @@ CASES: list[tuple[str, int, int, bool, str]] = [
 #   M42-006: commands of one week are applied in a country-code order, not the array index (AI-on only).
 #   M42-012: 1957/2035 POP building owners resolved by pop_id; the old row numbers paid dividends to
 #            the wrong pops (another country's, or none when past the end of the pop list).
-#   COLONY-R1: 2035 only (2026-12-23): settlers by the profession a base lacks, no wage raise in a space plant short of
-#            cash, imported alloys/steel in the independence rule (docs/colony_longrun_rules_r2_report.md).
-#            Before it, cases 0 and 5 gave a0cffb8e300e and 50439d53a1f5 (M42-006/M42-012); cases 1 and 4 gave
-#            70b928fbc8ef and b56922822535, which no entry here explained (their recorded candidates were already stale).
+# Cases 1, 4 and 6 are Windows values: on Linux the same code gives 70b928fbc8ef, b56922822535 and b337d0047014, because the
+# two C libraries round the cosine of some launch-window angles differently (docs/colony_longrun_rules_r3_report.md).
 CANDIDATES: dict[int, tuple[str, str]] = {
-    0: ("d4a840d0d0eb", "M42-006 + M42-012 + COLONY-R1"),
-    1: ("b0f383b998d9", "M42-012 + earlier unrecorded change + COLONY-R1"),
+    0: ("a0cffb8e300e", "M42-006 + M42-012"),
+    1: ("953a3286fa8b", "M42-012"),
     2: ("69da1b5f41da", "M42-006 + M42-012"),
-    4: ("cc39be1302a5", "M42-006 + M42-012 + earlier unrecorded change + COLONY-R1"),
-    5: ("eb86debb14c3", "M42-012 + COLONY-R1"),
+    4: ("2a175310145f", "M42-006 + M42-012"),
+    5: ("50439d53a1f5", "M42-012"),
     6: ("5d3ea3d7a333", "M42-006 + M42-012"),
 }
+
+# A separate table, NOT accepted as a reference: what the unmerged rules of ETS-COLONY-LONGRUN-RULES-R3 give on top of the causes
+# above, by operating system. 2035 only: settlers by the profession a base lacks, no wage raise in a space plant that opens
+# the week short of cash, imported alloys/steel in the independence rule. The R2 code gives the same four values.
+COLONY_R3 = "COLONY-LONGRUN-RULES-R3"
+COLONY_R3_CANDIDATES: dict[int, dict[str, str]] = {
+    0: {"Linux": "d4a840d0d0eb", "Windows": "d4a840d0d0eb"},
+    1: {"Linux": "b0f383b998d9", "Windows": "b51f01d73136"},
+    4: {"Linux": "cc39be1302a5", "Windows": "cc39be1302a5"},
+    5: {"Linux": "eb86debb14c3", "Windows": "eb86debb14c3"},
+}
+
+
+def recorded_candidates(case: int) -> list[tuple[str, str]]:
+    """(prefix, cause) of every candidate recorded for this case on this operating system."""
+    out = [CANDIDATES[case]] if case in CANDIDATES else []
+    r3 = COLONY_R3_CANDIDATES.get(case, {}).get(platform.system())
+    return out + ([(r3, f"{COLONY_R3}, {platform.system()}")] if r3 else [])
 
 
 def environment() -> dict:
@@ -102,7 +118,8 @@ def main() -> int:
         res = run_headless(scenario, weeks=weeks, seed=seed, enable_m3=None, all_ai=all_ai)
         h = str(res["state_hash"])
         ok = None if not want else h.startswith(want)
-        cand = CANDIDATES.get(case)
+        recorded = recorded_candidates(case)
+        cand = next((c for c in recorded if h.startswith(c[0])), recorded[0] if recorded else None)
         cand_ok = bool(cand) and h.startswith(cand[0])
         bad += ok is False and (args.official or not cand_ok)
         cmd = f"tools/run_headless.py --scenario {scenario} --weeks {weeks} --seed {seed}" + (" --all-ai" if all_ai else "")
