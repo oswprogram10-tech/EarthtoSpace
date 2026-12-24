@@ -1,0 +1,32 @@
+diff --git a/game/core/constants.py b/game/core/constants.py
+index 0e227a6..5a0a05b 100644
+--- a/game/core/constants.py
++++ b/game/core/constants.py
+@@ -24,7 +24,7 @@ LOCAL_INFRA_END = 66
+ # Trade routes for these goods look at the destination's store only, not at cargo already on its way: food (47, 48), ice (49),
+ # propellants (50) and nuclear fuel (52), what a base cannot do without. A caution, not a proven need: in 48 runs counting it
+ # for them too made no measurable difference to the bases lost (docs/cargo_table_full_r1_report.md, 7). TODO(balance)
+-ROUTE_IGNORES_IN_FLIGHT_GOODS = (47, 48, 49, 50, 52)
++ROUTE_IGNORES_IN_FLIGHT_GOODS = (-1,)
+ 
+ MARKET_GOOD_COUNT = 57  # 0..56 (47 general + 10 strategic)
+ STOCKPILE_COUNT = 12    # 47..58 (10 strategic + 2 life-support tanks)
+diff --git a/game/economy/escrow.py b/game/economy/escrow.py
+index 3a26616..8bae66a 100644
+--- a/game/economy/escrow.py
++++ b/game/economy/escrow.py
+@@ -185,6 +185,14 @@ def _stage1_apply_escrows_serial(
+                         cap = region_stockpile_max[r, sp_idx]
+                         if cap > 0.0:
+                             room = max(0.0, cap - region_stockpile[r, sp_idx])
++                            if 6 <= r and qty > room + 1e-6:
++                                if room > 1e-6:
++                                    part = money * room / qty
++                                    region_stockpile[r, sp_idx] += room
++                                    _credit_owner_entity(escrow_seller_entity_id[i], part, country_treasury, pop_cash, corp_capital)
++                                    escrow_amount_money[i] = money - part
++                                    escrow_qty[i] = qty - room
++                                continue
+                             stored = min(qty, room)
+                             overflow = qty - stored
+                             region_stockpile[r, sp_idx] += stored

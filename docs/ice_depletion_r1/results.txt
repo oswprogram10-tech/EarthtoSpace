@@ -1,0 +1,108 @@
+2035, AI on, 48 runs per version: player 0..5 x --jitter 1..8 (seed 777/1000/42 by jitter), 3,000 weeks. now = 9feffaa.
+deep = Mars, Ceres, Psyche; near = LEO, GEO, Moon; n/m = collapses/runs. For 'hold' the 'ice thrown' figure is not valid (nothing is thrown away there: waiting cargo is counted again every week).
+now          deep: ice 25/17 other 7/7 | near 14/12 | bennu 12/12 | peak 880 | ice thrown 49% short 2.4% weeks-empty 16 | drones-at-floor(Ceres) 16% | space people 64325 by base [9316, 9737, 10486, 9489, 9704, 8003, 5968, 1618] | world 10.187M treas 151M
+store        deep: ice 2/2 other 5/4 | near 16/10 | bennu 30/30 | peak 788 | ice thrown 35% short 1.0% weeks-empty 1 | drones-at-floor(Ceres) 5% | space people 66224 by base [9212, 8429, 10275, 10800, 8385, 10023, 8242, 853] | world 10.137M treas 156M
+drone        deep: ice 18/18 other 9/7 | near 17/8 | bennu 18/18 | peak 832 | ice thrown 50% short 1.9% weeks-empty 13 | drones-at-floor(Ceres) 6% | space people 64327 by base [8890, 9663, 10099, 10406, 9728, 9179, 5068, 1290] | world 10.163M treas 153M
+guard        deep: ice 3/2 other 3/3 | near 5/4 | bennu 12/12 | peak 784 | ice thrown 48% short 1.7% weeks-empty 2 | drones-at-floor(Ceres) 15% | space people 67750 by base [10400, 10304, 10589, 9852, 8461, 8887, 7542, 1711] | world 10.187M treas 150M
+hold         deep: ice 3/3 other 2/2 | near 4/3 | bennu 7/7 | peak 1242 | ice thrown 98% short 0.6% weeks-empty 2 | drones-at-floor(Ceres) 0% | space people 73883 by base [9804, 10370, 10606, 11344, 10682, 10161, 8981, 1930] | world 10.199M treas 151M
+store_drone  deep: ice 0/0 other 7/7 | near 12/8 | bennu 23/23 | peak 1279 | ice thrown 33% short 1.0% weeks-empty 0 | drones-at-floor(Ceres) 0% | space people 63345 by base [8795, 8375, 9243, 10306, 7487, 10090, 7871, 1173] | world 10.142M treas 154M
+guard_store  deep: ice 1/1 other 4/3 | near 15/10 | bennu 30/30 | peak 738 | ice thrown 36% short 0.8% weeks-empty 1 | drones-at-floor(Ceres) 5% | space people 64976 by base [9220, 8390, 10134, 11139, 6484, 10489, 8157, 959] | world 10.133M treas 156M
+hold_guard   deep: ice 0/0 other 0/0 | near 3/3 | bennu 6/6 | peak 966 | ice thrown 97% short 0.6% weeks-empty 0 | drones-at-floor(Ceres) 0% | space people 71817 by base [9578, 10689, 10304, 11553, 9707, 9235, 8823, 1924] | world 10.199M treas 151M
+   ens2/store deep ice: -0.48 +- 0.12;   ens2/store deep other: -0.04 +- 0.07;   ens2/store near: +0.04 +- 0.14;   ens2/store bennu: +0.38 +- 0.09;   ens2/store space people: +1898.65 +- 2523.42;
+   ens2/drone deep ice: -0.15 +- 0.12;   ens2/drone deep other: +0.04 +- 0.09;   ens2/drone near: +0.06 +- 0.14;   ens2/drone bennu: +0.12 +- 0.10;   ens2/drone space people: +2.00 +- 2770.04;
+   ens2/guard deep ice: -0.46 +- 0.11;   ens2/guard deep other: -0.08 +- 0.05;   ens2/guard near: -0.19 +- 0.06;   ens2/guard bennu: +0.00 +- 0.06;   ens2/guard space people: +3424.79 +- 1558.87;
+   ens2/hold deep ice: -0.46 +- 0.12;   ens2/hold deep other: -0.10 +- 0.06;   ens2/hold near: -0.21 +- 0.10;   ens2/hold bennu: -0.10 +- 0.08;   ens2/hold space people: +9557.46 +- 2094.20;
+   ens2/store_drone deep ice: -0.52 +- 0.12;   ens2/store_drone deep other: +0.00 +- 0.07;   ens2/store_drone near: -0.04 +- 0.12;   ens2/store_drone bennu: +0.23 +- 0.10;   ens2/store_drone space people: -980.02 +- 2839.48;
+   ens2/guard_store deep ice: -0.50 +- 0.12;   ens2/guard_store deep other: -0.06 +- 0.07;   ens2/guard_store near: +0.02 +- 0.13;   ens2/guard_store bennu: +0.38 +- 0.09;   ens2/guard_store space people: +651.06 +- 2600.19;
+   ens2/hold_guard deep ice: -0.52 +- 0.12;   ens2/hold_guard deep other: -0.15 +- 0.05;   ens2/hold_guard near: -0.23 +- 0.09;   ens2/hold_guard bennu: -0.12 +- 0.08;   ens2/hold_guard space people: +7491.60 +- 2118.50;
+
+== now: every collapse with the ice gone (tools/ice_collapse_report.py)
+now_0_1 asteroid_ceres W2927: use 32, store 2500, no landing W2882-2949, store at its start 1250, on the way 7659, plant without drones 104 of 104 weeks
+now_0_3 asteroid_ceres W2572: use 32, store 2500, no landing W2547-2614, store at its start 822, on the way 8391, plant without drones 80 of 104 weeks
+now_0_4 asteroid_ceres W1924: use 32, store 2500, no landing W1877-1944, store at its start 1570, on the way 7256, plant without drones 56 of 104 weeks
+now_0_4 asteroid_psyche W2956: use 32, store 2500, no landing W2920-2964, store at its start 1143, on the way 10200
+now_0_7 asteroid_ceres W1922: use 32, store 2500, no landing W1877-1944, store at its start 1250, on the way 6286, plant without drones 104 of 104 weeks
+now_0_7 asteroid_psyche W1925: use 40, store 2500, no landing W1912-1956, store at its start 510, on the way 10398
+now_1_1 asteroid_psyche W2810: use 48, store 2500, no landing W2748-2820, store at its start 1436, on the way 12727
+now_1_3 asteroid_ceres W2586: use 32, store 2500, no landing W2547-2614, store at its start 666, on the way 9647, plant without drones 97 of 104 weeks
+now_1_3 asteroid_psyche W2954: use 32, store 2500, no landing W2920-2964, store at its start 1093, on the way 10569
+now_1_7 asteroid_psyche W2809: use 48, store 2500, no landing W2748-2820, store at its start 1337, on the way 11299
+now_1_8 asteroid_psyche W1901: use 40, store 2500, no landing W1840-1908, store at its start 2342, on the way 13726
+now_2_1 asteroid_psyche W2149: use 32, store 2500, no landing W2100-2172, store at its start 1292, on the way 7842
+now_2_4 asteroid_psyche W1919: use 32, store 2500, no landing W1912-1956, store at its start 206, on the way 6964
+now_2_7 asteroid_psyche W2133: use 32, store 2500, no landing W2100-2172, store at its start 964, on the way 7099
+now_4_1 mars_arcadia W2901: use 40, store 8000, no landing W2842-2910, store at its start 2335, on the way 1769
+now_4_1 asteroid_ceres W2736: use 32, store 2500, no landing W2707-2748, store at its start 939, on the way 807, plant without drones 56 of 104 weeks
+now_4_1 asteroid_psyche W1946: use 40, store 2500, no landing W1912-1956, store at its start 1317, on the way 11485
+now_4_2 asteroid_ceres W2874: use 32, store 2500, no landing W2841-2882, store at its start 1082, on the way 3769, plant without drones 47 of 104 weeks
+now_4_2 asteroid_psyche W2808: use 77, store 2500, no landing W2748-2820, store at its start 1214, on the way 12681
+now_4_4 asteroid_psyche W1942: use 40, store 2500, no landing W1912-1956, store at its start 1094, on the way 12069
+now_4_5 asteroid_ceres W2802: use 32, store 2500, no landing W2748-2815, store at its start 1601, on the way 9476, plant without drones 104 of 104 weeks
+now_4_5 asteroid_psyche W2932: use 32, store 2500, no landing W2920-2964, store at its start 399, on the way 8291
+now_4_6 asteroid_psyche W2144: use 32, store 2500, no landing W2100-2172, store at its start 1318, on the way 8035
+now_4_7 asteroid_ceres W2740: use 32, store 2500, no landing W2707-2748, store at its start 1077, on the way 3001, plant without drones 47 of 104 weeks
+now_4_7 asteroid_psyche W1902: use 40, store 2500, no landing W1840-1908, store at its start 2434, on the way 8760
+runs of Mars, Ceres and Psyche by leader of the owner: {'AI': 120, 'player': 24}
+all collapses: {'asteroid_ceres ice': 9, 'asteroid_ceres other': 2, 'asteroid_psyche ice': 15, 'asteroid_psyche other': 3, 'earth_geo_station ice': 2, 'earth_leo_hub ice': 2, 'earth_leo_hub other': 5, 'luna_tranquillitatis other': 5, 'mars_arcadia ice': 1, 'mars_arcadia other': 2, 'neo_bennu other': 12}
+ice: {'collapses with the ice gone': 25, 'owner led by AI': 25, 'inside a wait of 5+ weeks': 25, 'even a full store was too small': 5, '2+ stores of ice on the way': 21, 'Ceres': 9, 'Ceres, plant without drones 30+ of the last 104 weeks': 9}
+thrown away on arrival at the three (all goods, ice, propellants): [0.5, 0.49, 0.74]
+
+== other versions, collapses by base
+store: all collapses: {'asteroid_ceres ice': 1, 'asteroid_ceres other': 1, 'asteroid_psyche other': 1, 'earth_geo_station ice': 2, 'earth_geo_station other': 2, 'earth_leo_hub ice': 1, 'earth_leo_hub other': 8, 'luna_tranquillitatis other': 3, 'mars_arcadia ice': 1, 'mars_arcadia other': 3, 'neo_bennu other': 30}
+drone: all collapses: {'asteroid_ceres other': 5, 'asteroid_psyche ice': 18, 'asteroid_psyche other': 2, 'earth_geo_station ice': 1, 'earth_geo_station other': 2, 'earth_leo_hub ice': 1, 'earth_leo_hub other': 7, 'luna_shackleton other': 2, 'luna_tranquillitatis other': 4, 'mars_arcadia other': 2, 'neo_bennu ice': 2, 'neo_bennu other': 16}
+guard: all collapses: {'asteroid_ceres ice': 2, 'asteroid_ceres other': 1, 'asteroid_psyche ice': 1, 'asteroid_psyche other': 1, 'earth_leo_hub other': 3, 'luna_tranquillitatis other': 2, 'mars_arcadia other': 1, 'neo_bennu other': 12}
+hold: all collapses: {'asteroid_ceres other': 2, 'asteroid_psyche ice': 3, 'earth_geo_station ice': 1, 'earth_leo_hub other': 2, 'luna_tranquillitatis other': 1, 'neo_bennu other': 7}
+store_drone: all collapses: {'asteroid_ceres other': 2, 'earth_geo_station other': 1, 'earth_leo_hub ice': 1, 'earth_leo_hub other': 5, 'luna_shackleton other': 2, 'luna_tranquillitatis ice': 1, 'luna_tranquillitatis other': 2, 'mars_arcadia other': 5, 'neo_bennu other': 23}
+guard_store: all collapses: {'asteroid_psyche ice': 1, 'asteroid_psyche other': 1, 'earth_geo_station ice': 2, 'earth_geo_station other': 2, 'earth_leo_hub ice': 1, 'earth_leo_hub other': 7, 'luna_shackleton other': 1, 'luna_tranquillitatis other': 2, 'mars_arcadia other': 3, 'neo_bennu other': 30}
+hold_guard: all collapses: {'earth_leo_hub ice': 1, 'earth_leo_hub other': 2, 'neo_bennu other': 6}
+
+== who leads the owner, all five earlier versions of the cargo-table study together (240 runs)
+{('asteroid_ceres', 'AI'): 34, ('asteroid_psyche', 'AI'): 83, ('earth_geo_station', 'AI'): 12, ('earth_leo_hub', 'AI'): 4, ('mars_arcadia', 'AI'): 5}
+runs {('mars_arcadia', 'AI'): 200, ('asteroid_ceres', 'AI'): 200, ('asteroid_psyche', 'AI'): 200, ('mars_arcadia', 'player'): 40, ('asteroid_ceres', 'player'): 40, ('asteroid_psyche', 'player'): 40}
+ice use/wk W1500-1800 {('mars_arcadia', 'AI'): 56.0, ('asteroid_ceres', 'AI'): 31.9, ('asteroid_psyche', 'AI'): 30.2, ('mars_arcadia', 'player'): 32.7, ('asteroid_ceres', 'player'): 16.0, ('asteroid_psyche', 'player'): 16.0}
+
+== ice balance per week by 500 weeks, now
+per 500 wk: ice stored by the plants, used in space, thrown away, up from Earth, down to Earth, LEO>KSC, KSC>LEO, % port-weeks at the floor
+[[265. 155.  71. 221. 234.  49.  57.  48.]
+ [245. 164.  78. 248. 254.  56.  68.  40.]
+ [287. 184. 109. 342. 349. 118. 132.  45.]
+ [351. 236. 109. 473. 483. 182. 186.  70.]
+ [330. 219. 117. 429. 438. 144. 154.  65.]
+ [321. 229.  92. 409. 416. 148. 156.  69.]]
+
+== leg load, now
+run 1 0
+  edge 13 fill by 500 wk [0.48, 0.52, 0.84, 0.96, 1.0, 0.98] open weeks 90%+ full ['33%', '38%', '73%', '94%', '100%', '97%'] with cargo left behind 72%
+  edge 15 fill by 500 wk [0.19, 0.27, 0.43, 0.35, 0.5, 0.45] open weeks 90%+ full ['9%', '11%', '17%', '27%', '31%', '32%'] with cargo left behind 16%
+  edge 16 fill by 500 wk [0.18, 0.18, 0.42, 0.53, 0.42, 0.35] open weeks 90%+ full ['9%', '11%', '28%', '43%', '25%', '25%'] with cargo left behind 27%
+  edge 14 fill by 500 wk [0.47, 0.41, 0.26, 0.26, 0.28, 0.34] open weeks 90%+ full ['12%', '18%', '8%', '7%', '12%', '12%'] with cargo left behind 5%
+  boarded LEO>Mars: {'arcadia ice': '22%', '_psyche ice': '13%', '_psyche propel': '12%', 'arcadia propel': '10%', 'd_ceres ice': '8%', 'd_ceres propel': '7%', '_psyche modules': '3%', '_psyche drones': '3%', 'd_ceres drones': '2%', 'd_ceres food': '2%', 'arikota ice': '2%', '_psyche food': '2%'}
+run 1 4
+  edge 13 fill by 500 wk [0.47, 0.57, 0.84, 0.97, 0.97, 0.85] open weeks 90%+ full ['32%', '43%', '70%', '94%', '96%', '72%'] with cargo left behind 69%
+  edge 15 fill by 500 wk [0.18, 0.21, 0.33, 0.39, 0.51, 0.5] open weeks 90%+ full ['9%', '10%', '19%', '31%', '39%', '35%'] with cargo left behind 20%
+  edge 16 fill by 500 wk [0.18, 0.17, 0.2, 0.72, 0.62, 0.27] open weeks 90%+ full ['9%', '11%', '11%', '64%', '45%', '17%'] with cargo left behind 23%
+  edge 14 fill by 500 wk [0.79, 0.73, 0.89, 0.46, 0.47, 0.46] open weeks 90%+ full ['40%', '31%', '71%', '18%', '20%', '15%'] with cargo left behind 6%
+  boarded LEO>Mars: {'arcadia ice': '22%', '_psyche ice': '13%', 'd_ceres propel': '10%', '_psyche propel': '9%', 'd_ceres ice': '8%', 'arcadia propel': '7%', 'd_ceres modules': '3%', 'd_ceres drones': '3%', '_psyche drones': '3%', 'arcadia modules': '2%', 'arikota ice': '2%', 'dn_biak ice': '2%'}
+run 5 3
+  edge 13 fill by 500 wk [0.48, 0.55, 0.73, 0.86, 0.88, 0.78] open weeks 90%+ full ['33%', '40%', '56%', '76%', '79%', '63%'] with cargo left behind 60%
+  edge 15 fill by 500 wk [0.18, 0.15, 0.21, 0.38, 0.44, 0.3] open weeks 90%+ full ['9%', '8%', '10%', '17%', '17%', '12%'] with cargo left behind 6%
+  edge 16 fill by 500 wk [0.19, 0.17, 0.21, 0.43, 0.53, 0.43] open weeks 90%+ full ['9%', '11%', '10%', '33%', '37%', '32%'] with cargo left behind 25%
+  edge 14 fill by 500 wk [0.15, 0.18, 0.19, 0.17, 0.18, 0.64] open weeks 90%+ full ['6%', '5%', '3%', '4%', '7%', '18%'] with cargo left behind 5%
+  boarded LEO>Mars: {'arcadia ice': '29%', '_psyche ice': '13%', 'arcadia propel': '9%', '_psyche propel': '9%', 'd_ceres ice': '5%', '_psyche drones': '4%', 'dn_biak ice': '4%', 'arcadia modules': '3%', 'arikota ice': '3%', '_psyche food': '3%', '_psyche modules': '3%', 'arcadia nfuel': '2%'}
+(run 0 -1 = AI off)
+run 0 -1
+  edge 13 fill by 500 wk [0.39, 0.42, 0.62, 0.62, 0.73, 0.75] open weeks 90%+ full ['24%', '27%', '45%', '47%', '56%', '63%'] with cargo left behind 39%
+  edge 15 fill by 500 wk [0.21, 0.21, 0.37, 0.29, 0.43, 0.43] open weeks 90%+ full ['8%', '11%', '17%', '16%', '22%', '21%'] with cargo left behind 7%
+  edge 16 fill by 500 wk [0.17, 0.16, 0.2, 0.19, 0.26, 0.21] open weeks 90%+ full ['8%', '9%', '12%', '13%', '16%', '13%'] with cargo left behind 10%
+  edge 14 fill by 500 wk [0.08, 0.09, 0.34, 0.48, 0.54, 0.62] open weeks 90%+ full ['2%', '2%', '20%', '31%', '35%', '47%'] with cargo left behind 9%
+  boarded LEO>Mars: {'arcadia ice': '17%', 'dn_biak ice': '9%', '_psyche ice': '9%', '_kourou food': '7%', 'd_ceres ice': '7%', 'arcadia food': '5%', '_psyche food': '5%', 'd_ceres food': '4%', 'arikota ice': '4%', 'arcadia nfuel': '4%', 'dn_biak food': '3%', '_psyche propel': '3%'}
+
+== drones and other cargo that waited while the window was open, now
+run 1 0 cargoes 94362 that waited 5+ weeks while the window was OPEN: 7512 20+: 3439
+  good 49 to Mars/Ceres/Psyche: n 5480 share waiting 5+ open weeks 0.47 by size <200 0.44, 200-600 0.63, >600 0.49
+  good 51 to Mars/Ceres/Psyche: n 4347 share waiting 5+ open weeks 0.84 by size <200 0.84, 200-600 0.93, >600 -1.00
+  good 52 to Mars/Ceres/Psyche: n 262 share waiting 5+ open weeks 0.29 by size <200 0.23, 200-600 0.34, >600 0.50
+  good 56 to Mars/Ceres/Psyche: n 231 share waiting 5+ open weeks 0.79 by size <200 0.82, 200-600 0.68, >600 0.86
+  good 50 to Mars/Ceres/Psyche: n 556 share waiting 5+ open weeks 0.39 by size <200 0.15, 200-600 0.57, >600 0.37
+  still not delivered at the end after 40+ open weeks: [(83745, 'left W2611', 'good', 51, 'qty', 113, 'mars_arcadia', 'open weeks waited', 135, 'at edge', 'earth_leo_hub>mars_arcadia', 'cap', 1200.0), (83778, 'left W2613', 'good', 56, 'qty', 126, 'asteroid_ceres', 'open weeks waited', 135, 'at edge', 'earth_leo_hub>mars_arcadia', 'cap', 1200.0), (83901, 'left W2617', 'good', 56, 'qty', 891, 'asteroid_psyche', 'open weeks waited', 135, 'at edge', 'earth_leo_hub>mars_arcadia', 'cap', 1200.0), (83915, 'left W2617', 'good', 51, 'qty', 205, 'asteroid_psyche', 'open weeks waited', 135, 'at edge', 'earth_leo_hub>mars_arcadia', 'cap', 1200.0), (83938, 'left W2618', 'good', 51, 'qty', 163, 'asteroid_psyche', 'open weeks waited', 135, 'at edge', 'earth_leo_hub>mars_arcadia', 'cap', 1200.0), (84176, 'left W2626', 'good', 56, 'qty', 357, 'asteroid_ceres', 'open weeks waited', 135, 'at edge', 'earth_leo_hub>mars_arcadia', 'cap', 1200.0), (84190, 'left W2626', 'good', 51, 'qty', 36, 'asteroid_ceres', 'open weeks waited', 135, 'at edge', 'earth_leo_hub>mars_arcadia', 'cap', 1200.0), (84210, 'left W2627', 'good', 56, 'qty', 378, 'asteroid_ceres', 'open weeks waited', 135, 'at edge', 'earth_leo_hub>mars_arcadia', 'cap', 1200.0), (84224, 'left W2627', 'good', 51, 'qty', 40, 'asteroid_ceres', 'open weeks waited', 135, 'at edge', 'earth_leo_hub>mars_arcadia', 'cap', 1200.0), (84253, 'left W2628', 'good', 51, 'qty', 12, 'asteroid_psyche', 'open weeks waited', 135, 'at edge', 'earth_leo_hub>mars_a
+  drones to Ceres (left, qty, open weeks waited, arrived): [(1, 593, 9, 25), (25, 243, 0, 69), (67, 126, 14, 138), (72, 126, 15, 138), (85, 348, 16, 138), (113, 126, 5, 138), (139, 553, 0, 154), (182, 126, 16, 272), (212, 127, 16, 272), (240, 126, 2, 272), (249, 330, 3, 273), (154, 552, 21, 274), (318, 128, 11, 352), (273, 309, 12, 353), (274, 552, 12, 353), (295, 126, 13, 354), (339, 126, 0, 354), (354, 252, 1, 405), (353, 609, 2, 406), (406, 605, 17, 473), (375, 126, 18, 474), (399, 130, 20, 474), (427, 126, 19, 474), (448, 126, 10, 474), (469, 126, 0, 484), (473, 227, 0, 488), (474, 508, 0, 489), (556, 126, 12, 605), (484, 126, 20, 607), (488, 227, 22, 608), (489, 508, 22, 608), (510, 126, 24, 609), (535, 130, 24, 609), (608, 605, 9, 686), (659, 129, 9, 686), (609, 256, 10, 687), (634, 131, 11, 688), (682, 127, 0, 697), (686, 347, 2, 741), (688, 387, 2, 741)]
