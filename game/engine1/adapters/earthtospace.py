@@ -88,11 +88,12 @@ def build_scene(spec: dict | None = None, props: dict | None = None, sites: tupl
                                   view_distance_halfs=float(s.get("view", {}).get("distance_halfs", 1.25)))
     if source is None:
         return Scene(bodies, out_sites)
-    from .dated_sky import DatedScene, physical_body, satellite_bodies
+    from .dated_sky import DatedScene, physical_body, pluto_bodies, satellite_bodies
 
     if source.provider is not None:
         bodies = {k: physical_body(b, source.provider) for k, b in bodies.items()}
         bodies.update(satellite_bodies(source, bodies))  # none unless the satellite switch is on (default off)
+        bodies.update(pluto_bodies(source, bodies))  # none unless the Pluto-system switch is on (default off)
     return DatedScene(bodies, out_sites, source=source, start_year=int(start_year or 0))
 
 

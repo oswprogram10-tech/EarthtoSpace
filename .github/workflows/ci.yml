@@ -112,6 +112,11 @@ jobs:
             tests/test_m5c_delivery_press.py tests/test_m5c_delivery_native_input.py \
             tests/test_endgame_settlement_ui.py
 
+      - name: Pluto and Charon from plu060 (synthetic files; real-file tests are NOT_RUN without the official file)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: xvfb-run -a pytest -v -rs tests/test_engine1_pluto_system.py
+
       - name: Upload UI test report
         if: always()
         uses: actions/upload-artifact@v4
@@ -163,6 +168,9 @@ jobs:
 
       - name: Engine 1.0 first opening, cancel and game end during the file check (synthetic files, Windows)
         run: pytest -v tests/test_engine1_cold_open.py
+
+      - name: Pluto and Charon from plu060, file release on Windows (synthetic files; real-file tests NOT_RUN)
+        run: pytest -v -rs tests/test_engine1_pluto_system.py
 
       - name: 2100 settlement window and saves with the Windows fonts (default OFF candidate)
         run: pytest -v tests/test_endgame_settlement_ui.py
