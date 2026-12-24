@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 
 from game.ai import evaluate_all_ai_countries  # noqa: E402
 from game.core import constants as K  # noqa: E402
+from game.core import engine as E  # noqa: E402
 from game.core.engine import SimulationCore  # noqa: E402
 from game.economy import fiscal_trial as F  # noqa: E402
 from game.population import income_ledger as IL  # noqa: E402
@@ -65,6 +66,7 @@ class Totals:
         self.country = {k: np.zeros(32) for k in ("profit_tax", "personal_tax", "benefit_by_country")}
         self.unpaid = {k: 0.0 for k in ("tax_no_cash", "tax_no_officials", "benefit_no_money", "benefit_no_officials")}
         self.output, self.weeks_hold = 0.0, 0
+        self.auto = 0.0  # the automatic transfer, also where the game keeps no ledger (2035)
 
     def add(self, st, first_prices, prof, own, size, alloc) -> None:
         q = K.PROFESSION_COUNT
@@ -117,7 +119,7 @@ def checkpoint(st, t: Totals) -> dict:
         "prof": {K.PROF_NAME_BY_ID[i]: {"people": people[i], "cash_per_head": by(cash)[i] / people[i], "sol": by(sol * size)[i] / people[i]}
                  for i in range(q) if people[i] > 0},
         "sum": {"people_weeks": t.people.tolist(), **{k: v.tolist() for k, v in t.by_prof.items()},
-                **{k: v[:n].tolist() for k, v in t.country.items()}, "unpaid": dict(t.unpaid), "output": t.output, "weeks_hold": t.weeks_hold},
+                **{k: v[:n].tolist() for k, v in t.country.items()}, "unpaid": dict(t.unpaid), "output": t.output, "auto_all": t.auto, "weeks_hold": t.weeks_hold},
     }
     own = st.region_owner_country_id[st.pop_region_id[alive]].astype(int)
     here = np.bincount(own, weights=size, minlength=n)
@@ -126,7 +128,7 @@ def checkpoint(st, t: Totals) -> dict:
     row["region_people"] = reg.tolist()
     if space.any():
         row["space"] = {st.region_idx_to_code[r]: {"people": int(reg[r]), "stock": st.region_stockpile[r].round(3).tolist(),
-                                                   "power_gap": float(st.region_local_goods[r, 0, 1] - st.region_local_goods[r, 0, 0])}
+                                                   "unmet": {g[6:]: float(st.region_local_goods[r, i, 3]) for i, g in enumerate(K.GOOD_CODE_BY_ID[K.LOCAL_GOOD_OFFSET:])}}
                         for r in np.nonzero(space & (reg > 0))[0].tolist()}
     return row
 
@@ -140,6 +142,22 @@ def run(case: str, scenario: str, seed: int, ai: bool, weeks: int, resume_at: in
     prices = K.GOOD_BASE_PRICES[: K.MARKET_GOOD_COUNT]
     t, rows, bad = Totals(), [], []
     laws = st.country_laws.copy()
+    real = E.stage7_public_spending
+
+    def spending(*args):  # called unchanged; only what it returns is added up
+        out = real(*args)
+        t.auto += float(np.sum(out))
+        return out
+
+    E.stage7_public_spending = spending
+    try:
+        return _run(core, t, rows, bad, laws, others, prices, case, scenario, seed, ai, weeks, resume_at, fix)
+    finally:
+        E.stage7_public_spending = real
+
+
+def _run(core, t, rows, bad, laws, others, prices, case, scenario, seed, ai, weeks, resume_at, fix) -> dict:
+    st = core.state
     rows.append(checkpoint(st, t))
     money, spent, worst, start = st.total_system_money(), 0.0, 0.0, time.perf_counter()
     for wk in range(1, weeks + 1):
@@ -198,7 +216,7 @@ def table(folder: Path, week: int) -> None:
         print(f"{key[0]:8} {'on ' if key[1] else 'off'} {key[2]:12} {len(g):2} {m(lambda r, x: x['people'])/1e3:10,.0f} {m(lambda r, x: x['sol']):5.2f} {m(lambda r, x: x['sol_low']):6.2f}"
               f" {m(lambda r, x: sum(x['sum']['staple'][i] for i in lows) / max(1, sum(x['sum']['people_weeks'][i] for i in lows)))*1e3:10.3f}"
               f" {m(lambda r, x: x['cash_top10']):9.1%} {m(lambda r, x: x['people_below_one_basket']):8.1%} {m(lambda r, x: sum(x['treasury']))/1e3:9,.0f} {m(lambda r, x: x['fund'])/1e3:5,.0f}"
-              f" {m(lambda r, x: x['jobs_filled']/x['job_slots']):6.1%} {m(lambda r, x: x['sum']['output'])/1e6:8,.1f} {s('tax'):8,.0f} {s('premium'):6,.0f} {s('benefit'):8,.0f} {s('auto_transfer'):8,.0f}"
+              f" {m(lambda r, x: x['jobs_filled']/x['job_slots']):6.1%} {m(lambda r, x: x['sum']['output'])/1e6:8,.1f} {s('tax'):8,.0f} {s('premium'):6,.0f} {s('benefit'):8,.0f} {m(lambda r, x: x['sum'].get('auto_all', sum(x['sum']['auto_transfer'])))/1e3:8,.0f}"
               f" {m(lambda r, x: x['sum']['unpaid']['benefit_no_money'])/1e3:9,.0f} {m(lambda r, x: x['sum']['unpaid']['tax_no_cash'] + x['sum']['unpaid']['tax_no_officials'])/1e3:8,.0f} {s('profit_tax'):8,.0f}"
               f" {head('FARMER'):8.2f} {head('ENGINEER'):8.1f} {sum(len(r['problems']) for r, _ in g)}")
 
