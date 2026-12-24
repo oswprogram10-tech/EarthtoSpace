@@ -143,7 +143,8 @@ def damage(copy: Path, kind: str) -> tuple[str, ...]:
         m = g / S.MANIFEST_REL
         doc = json.loads(m.read_text(encoding="utf-8"))
         doc["models"][0]["lods"][1]["sha256"] = _sha(lod[1])
-        m.write_text(json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=True) + "\n", encoding="ascii")
+        # bytes, not text mode: the same LF bytes on every OS (Windows text mode wrote CRLF, a size change, not this row)
+        m.write_bytes((json.dumps(doc, indent=1, sort_keys=True, ensure_ascii=True) + "\n").encode("ascii"))
         return (f"modified: {rel[1]}{pin}", f"modified: {manifest}{pin}")
     if kind == "notice-edit":
         p = g / S.NOTICE_REL

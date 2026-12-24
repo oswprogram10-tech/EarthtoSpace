@@ -26,7 +26,7 @@
 - `tools/stage_body_slice_test.py`
   - `damage()`가 손상마다 정확한 거절 문장 목록을 돌려준다.
   - `compare`를 다시 썼고, `--nonce`·`--commit`이 필수다.
-- `tests/test_m5d_body_slice.py`: 시험 99개 → 170개. 기존 "포함" 기대를 "같음"으로 바꾼 이유는 커밋에 적었다.
+- `tests/test_m5d_body_slice.py`: 시험 99개 → 171개. 기존 "포함" 기대를 "같음"으로 바꾼 이유는 커밋에 적었다.
 - 게임(`game/`), 설치 자기 검사 갈래(`build/installer_selftest.py`), CI 파일은 그대로다.
 
 ## 2. compare가 이제 확인하는 것
@@ -62,7 +62,7 @@
 | compare: 정상 보고서 묶음 | 문제 0개 | 문제 0개(정당한 결과 유지) |
 
 ### 3-2. 시험
-- `tests/test_m5d_body_slice.py`: **168 통과 / 2 건너뜀**(Windows 전용 2개).
+- `tests/test_m5d_body_slice.py`: **169 통과 / 2 건너뜀**(Windows 전용 2개).
   - 손상 12종 각각 "정확히 같은 목록".
   - LOD1 빠짐 + 다른 손상 6종이 동시에 있으면 어느 쪽 기대와도 다름.
   - 일부만 기대하면 실패.
@@ -94,6 +94,11 @@
 | draw 보고서의 검사 하나 false / nonce 변경 / 자동 기록 삭제 | 각각 거절 |
 
 ### 3-4. CI (정확한 최종 SHA)
+- **정확한 비교가 찾은 것(첫 CI `f657f12`, Windows pytest 1개 실패):**
+  - 'manifest+파일 동시 수정' 손상 도구가 Windows에서 manifest를 텍스트 모드로 써서 줄 끝이 CRLF가 되었다. 그래서 크기가 1,629 → 1,685바이트로 바뀌어, 거절 이유가 "modified"가 아니라 "size"였다.
+  - R2의 "포함" 판정은 이것을 못 봤다.
+  - 도구가 모든 OS에서 같은 LF 바이트를 쓰도록 고치고, 크기 유지 시험을 하나 추가했다(시험 171개).
+  - 게임·자기 검사 코드 문제는 아니다.
 CI_PENDING
 
 ## 4. 남은 문제

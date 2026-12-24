@@ -207,6 +207,14 @@ def test_every_damage_is_refused_and_the_copy_restores_exactly(copy, kind):
     assert T.restore(copy, pristine) == [] and _check(copy) == []
 
 
+def test_the_manifest_and_file_damage_is_the_same_bytes_on_every_os(copy):
+    """Found by the exact R3 comparison on the Windows runner: text mode wrote CRLF, so the rewritten manifest changed size
+    (a different refusal). The damage keeps the pinned size; only the pinned hash refuses it."""
+    T.damage(copy, "manifest-and-file")
+    m = (copy / T.GLB / S.MANIFEST_REL).read_bytes()
+    assert b"\r" not in m and len(m) == S.FILES[S.MANIFEST_REL][0]
+
+
 @pytest.mark.parametrize("rel,why", [
     ("_internal/assets/bodies/glb/ceres/lod0.glb.", "alias-like name"),
     ("_internal/assets/bodies/glb/ceres/lod0.glb ", "alias-like name"),
