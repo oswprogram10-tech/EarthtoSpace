@@ -314,10 +314,13 @@ class Engine1Page(QWidget):
             rows.addLayout(r)
             return r
 
-        def button(r, name: str, text: str, slot, checkable: bool = False) -> QPushButton:
+        def button(r, name: str, text: str, slot, checkable: bool = False, checked: bool = False) -> QPushButton:
             b = QPushButton(text)
             b.setObjectName(name)
             b.setCheckable(checkable)
+            # the initial state BEFORE the signal is connected: restoring it must not run the slot while the page is
+            # still being built (``_set_spin`` reached ``self.gl`` before it existed on a reopen with spin on)
+            b.setChecked(checkable and checked)
             (b.toggled if checkable else b.clicked).connect(slot)
             r.addWidget(b)
             return b
@@ -336,9 +339,9 @@ class Engine1Page(QWidget):
         self.targets.setSpacing(4)
         go.addLayout(self.targets)
         go.addStretch(1)
-        self.btn_spin = button(go, "Engine1Spin", "자전 표시", self._set_spin, checkable=True)
+        self.btn_spin = button(go, "Engine1Spin", "자전 표시", self._set_spin, checkable=True,
+                               checked=bool(self.session.show_spin))
         self.btn_spin.setToolTip("자전축, 본초자오선(경도 0), 도는 방향 화살표")
-        self.btn_spin.setChecked(self.session.show_spin)
         self.btn_phase = button(go, "Engine1Phase", "지구에서 본 방향", lambda _=False: self._face_parent())
         self.btn_spin.hide()  # _describe() shows them where they apply
         self.btn_phase.hide()
