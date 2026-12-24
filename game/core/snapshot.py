@@ -94,6 +94,13 @@ def _civil_view(state: SimState):
     return view(state)
 
 
+def _supply_outlook(state: SimState):
+    """ETS-M5B-ICE-R2 part G (game.ai.supply_guard); None unless the experiment is on."""
+    from game.ai.supply_guard import outlook
+
+    return outlook(state)
+
+
 def _ro_copy(arr: np.ndarray) -> np.ndarray:
     """Create a read-only copy of a NumPy array so AI cannot mutate simulation state."""
     c = np.array(arr, copy=True)
@@ -213,6 +220,8 @@ class StateSnapshot:
     in_transit_summary: tuple[tuple[int, int, float, int], ...] = ()
     # Derived (not a SimState array): whole-path worst-case resupply lead time per region [R]
     region_supply_lead_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    # ETS-M5B-ICE-R2 part G (game.ai.supply_guard.Outlook): None in every game without the experiment
+    supply_outlook: object | None = None
     # M4-1 geography (empty without a map): permanent region uid [R], province uid / region [P]
     region_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
     # B2 permanent identifiers (game.core.uids)
@@ -455,6 +464,7 @@ class StateSnapshot:
             bldg_employment_ratio=_ro_copy(state.bldg_employment_ratio),
             in_transit_summary=in_tr_tup,
             region_supply_lead_weeks=_ro_copy(build_region_supply_lead_weeks(state)),
+            supply_outlook=_supply_outlook(state) if state.m5b_ice_trial else None,
             country_fiscal_balance_avg=_ro_copy(state.country_fiscal_balance_avg),
             region_uids=_ro_copy(state.region_uid),
             country_uids=_ro_copy(state.country_uid),

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import deque
 import math
 
+from game.ai import supply_guard
 from game.ai.determinism import country_key, hash_uint64
 from game.ai.profiles import (
     DEFAULT_PROFILE,
@@ -545,6 +546,14 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
                         ),
                         None,
                     )
+                    if matched_key is not None and snapshot.supply_outlook is not None:  # ICE-R2 part G, OFF by default
+                        target = next(b for b in site_bldgs if snapshot.bldg_keys[b] == matched_key)
+                        cspec_g = get_construction_spec(canon_mod)
+                        if cspec_g is not None and supply_guard.refusal(
+                            snapshot, target, cspec_g.min_weeks,
+                            estimate_construction_deposit(cspec_g, snapshot.market_current_price[int(reg_mkt_py[r])]),
+                        ):
+                            continue
                     if matched_key is not None:
                         queued_l1.add((r, canon_mod))
                         cmds.append(
@@ -894,6 +903,10 @@ def evaluate_l2_economy(
                 if score > best_score or (score > 0.0 and score == best_score and tie > best_tie):
                     if material_without_source(cspec, has_source) is not None:  # same rule as the engine's order gate
                         continue
+                    if is_space and snapshot.supply_outlook is not None and supply_guard.refusal(
+                        snapshot, b, cspec.min_weeks, req_treas_floor
+                    ):
+                        continue  # ICE-R2 part G, OFF by default
                     best_score = score
                     best_tie = tie
                     best_candidate = (r, mod_key)
