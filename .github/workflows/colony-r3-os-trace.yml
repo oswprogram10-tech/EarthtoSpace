@@ -1,7 +1,7 @@
-# ETS-COLONY-LONGRUN-RULES-R3: diagnosis only. The same long 2035 games on Linux and Windows with three versions of the code (before
-# the colony rules, R2, this candidate), compared week by week and array by array (tools/colony_os_trace.py). Runs when this
+# ETS-COLONY-LONGRUN-RULES-R3 and R4: diagnosis only. The same long 2035 games on Linux and Windows with four versions of the code
+# (before the colony rules, R2, R3, this candidate = R4), compared week by week and array by array (tools/colony_os_trace.py). Runs when this
 # file or the tool changes on the candidate branch; it gates nothing, builds nothing and publishes nothing.
-name: Colony R3 Linux-Windows trace
+name: Colony R4 Linux-Windows trace
 
 on:
   push:
@@ -27,14 +27,14 @@ jobs:
       fail-fast: false
       matrix:
         os: [ ubuntu-latest, windows-latest ]
-        code: [ base, r2, r3 ]
+        code: [ base, r2, r3, r4 ]
         ai: [ "", "--ai" ]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        if: matrix.code != 'r3'
+        if: matrix.code != 'r4'
         with:
-          ref: ${{ matrix.code == 'base' && 'c2a42bf2f0aa5bfcf6f11abe0d9a46451f46af09' || 'f6d18bf539aa202d84ea773d03af951d0f5543b1' }}
+          ref: ${{ matrix.code == 'base' && 'c2a42bf2f0aa5bfcf6f11abe0d9a46451f46af09' || matrix.code == 'r2' && 'f6d18bf539aa202d84ea773d03af951d0f5543b1' || '9f5870241045e827ae5c113550c6ffd1850e11c4' }}
           path: other
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
@@ -42,7 +42,7 @@ jobs:
       - name: Launch windows and three seeds of 9,000 weeks
         run: |
           set -e
-          CODE=${{ matrix.code == 'r3' && '.' || 'other' }}
+          CODE=${{ matrix.code == 'r4' && '.' || 'other' }}
           python tools/colony_os_trace.py phases --code $CODE --out phases.json
           mkdir -p games
           # the 120-week reference game of the independent review: no player, AI off
@@ -52,6 +52,20 @@ jobs:
           for seed in 42 777 1000; do
             python tools/colony_os_trace.py play --code $CODE --label ${{ matrix.code }} --seed $seed ${{ matrix.ai }} --player 4 --weeks 9000 --keep 86,103,104,120,400,1000,3000,5000,7000,9000 --out games/s$seed${{ matrix.ai }}.npz
           done
+      # R4: the population model that sorts its rows, as stored and with the rows shuffled before every week
+      - name: Pop model 2, the same games in the usual and in a new row order
+        if: matrix.code == 'r3' || matrix.code == 'r4'
+        run: |
+          set -e
+          CODE=${{ matrix.code == 'r4' && '.' || 'other' }}
+          for seed in 42 777 1000; do
+            python tools/colony_os_trace.py play --code $CODE --label "${{ matrix.code }} model 2" --pop-model 2 --seed $seed ${{ matrix.ai }} --player 4 --keep 20,400,9000 --out games/m2_$seed.npz
+            python tools/colony_os_trace.py play --code $CODE --label "${{ matrix.code }} model 2 shuffled" --pop-model 2 --shuffle --seed $seed ${{ matrix.ai }} --player 4 --keep 20,400,9000 --out games/m2_${seed}_shuffled.npz
+            python tools/colony_os_trace.py compare games/m2_$seed.npz games/m2_${seed}_shuffled.npz
+          done
+      - name: The colony tests
+        if: matrix.code == 'r4' && matrix.ai == ''
+        run: python -m pytest -q tests/test_colony_wage_row_order.py tests/test_colony_longrun_rules.py
       - uses: actions/upload-artifact@v4
         with:
           name: "${{ runner.os }}-${{ matrix.code }}${{ matrix.ai }}"
@@ -66,7 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        code: [ base, r2, r3 ]
+        code: [ base, r2, r3, r4 ]
         ai: [ "", "--ai" ]
     steps:
       - uses: actions/checkout@v4

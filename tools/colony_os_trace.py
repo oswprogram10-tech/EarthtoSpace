@@ -14,31 +14,38 @@ import hashlib
 import json
 import platform
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 import numpy as np
 
 
-def _core(code: Path, scenario: str, seed: int, player: int):
+def _core(code: Path, scenario: str, seed: int, player: int, pop_model: int = 0):
     sys.path.insert(0, str(code.resolve()))
     import game.core.engine as engine
 
     if not Path(engine.__file__).resolve().is_relative_to(code.resolve()):
         raise SystemExit(f"wrong code: {engine.__file__}")
-    core = engine.SimulationCore.load_scenario(str(code / "data" / scenario), seed=seed)
+    path = code / "data" / scenario
+    if pop_model:  # set in the scenario itself: the loader also lays the regions out by this number
+        raw = json.loads(path.read_text(encoding="utf-8")) | {"pop_model_version": pop_model}
+        path = Path(tempfile.mkdtemp()) / scenario
+        path.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
+    core = engine.SimulationCore.load_scenario(str(path), seed=seed)
     if player >= 0:
         core.set_player_country(player)
     return core
 
 
 def play(a) -> int:
-    core = _core(a.code, a.scenario, a.seed, a.player)
+    core = _core(a.code, a.scenario, a.seed, a.player, a.pop_model)
     from game.ai import evaluate_all_ai_countries
+    from game.core.layout import permute_rows
 
     st, keep, out = core.state, {int(w) for w in a.keep.split(",") if w}, {}
     bases = np.flatnonzero(st.region_has_atmosphere == 0)
-    hashes, people, t0 = [], [], time.perf_counter()
+    hashes, people, t0, rng = [], [], time.perf_counter(), np.random.default_rng(a.seed)
     for week in range(a.weeks + 1):
         hashes.append(core.get_state_hash())
         people.append(np.bincount(st.pop_region_id, weights=st.pop_size, minlength=st.region_id.shape[0])[bases].astype(np.int64))
@@ -49,6 +56,9 @@ def play(a) -> int:
         if a.ai:
             who = [c for c in range(int(st.country_id.shape[0])) if c != a.player]
             core.enqueue_commands(evaluate_all_ai_countries(core.create_snapshot(), who))
+        if a.shuffle:  # the same world, its pop and building rows stored in another order before every tick
+            for group in ("pop", "bldg"):
+                permute_rows(st, group, rng.permutation(int(getattr(st, f"{group}_uid").shape[0])))
         core.step_week()
     out |= {"hashes": np.array(hashes), "people": np.array(people), "bases": np.array([st.region_idx_to_code[int(r)] for r in bases])}
     np.savez_compressed(a.out, about=json.dumps({"on": platform.platform(), "label": a.label, "seed": a.seed, "ai": a.ai, "player": a.player}), **out)
@@ -118,6 +128,8 @@ def main() -> int:
     ap.add_argument("--player", type=int, default=-1, help="country without an AI; -1 = no player")
     ap.add_argument("--ai", action="store_true")
     ap.add_argument("--weeks", type=int, default=9000)
+    ap.add_argument("--pop-model", type=int, default=0, choices=(0, 1, 2), help="0 = the scenario's own; 2 sorts its rows every tick")
+    ap.add_argument("--shuffle", action="store_true", help="store the rows in a new order before every week (R4, pop model 2)")
     ap.add_argument("--keep", default="", help="comma list of weeks whose every array is kept")
     ap.add_argument("--values", type=int, default=4, help="compare: how many raw values to print per array")
     ap.add_argument("--out", type=Path)
