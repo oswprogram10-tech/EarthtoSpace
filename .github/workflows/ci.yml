@@ -102,7 +102,9 @@ jobs:
             tests/test_queued_save_on_close.py \
             tests/test_m5c_independence_command_safety.py \
             tests/test_m5c_independence_stale_view.py tests/test_m5c_independence_native_input.py \
-            tests/test_m5c_construction_stale_view.py tests/test_m5c_construction_native_input.py
+            tests/test_m5c_construction_stale_view.py tests/test_m5c_construction_native_input.py \
+            tests/test_m5c_passenger_stale_view.py tests/test_m5c_passenger_native_input.py \
+            tests/test_m5c_voyage_cancel_stale_view.py tests/test_m5c_voyage_cancel_native_input.py
 
       - name: Upload UI test report
         if: always()
@@ -143,6 +145,12 @@ jobs:
 
       - name: Construction orders stay with the game they were ordered in (Windows)
         run: pytest -v -rA tests/test_m5c_construction_stale_view.py tests/test_m5c_construction_native_input.py tests/test_construction_load_boundary.py
+
+      - name: Passenger orders stay with the game they were ordered in, at 100, 125 and 150 % (Windows)
+        run: pytest -v -rA tests/test_m5c_passenger_stale_view.py tests/test_m5c_passenger_native_input.py
+
+      - name: A movement is cancelled only in the game it was chosen in, at 100, 125 and 150 % (Windows)
+        run: pytest -v -rA tests/test_m5c_voyage_cancel_stale_view.py tests/test_m5c_voyage_cancel_native_input.py
 
       - name: Engine 1.0 first opening, cancel and game end during the file check (synthetic files, Windows)
         run: pytest -v tests/test_engine1_cold_open.py

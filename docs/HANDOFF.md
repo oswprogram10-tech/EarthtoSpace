@@ -1,5 +1,9 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-C 이동 취소 옛 화면 입력 안전 R1(2026-12-23, 별도 후보): **ETS-M5C-VOYAGE-CANCEL-STALE-VIEW-R1 — 불러오기 전 화면에서 이동 기록의 행과 취소 단추를 누른 클릭 두 번이 밀려 있으면 불러온 게임의 이동이 취소·회항되던 것**(브랜치 `m5c/voyage-cancel-view-safety-r1`, 승객 R1 `4e01779` 위, PR·병합 없음, 보고서 `docs/m5c_voyage_cancel_view_safety_r1_report.md`). 건설·승객 단추와 같은 부품을 표와 취소 단추에 붙임, 규칙·비용·저장 형식 변경 없음. 아래 승객 R1의 남은 문제 1번을 닫는다. 새 시험 39개(화면 시험 36개 중 고치기 전 29개 실패), 실제 Windows 마우스 100·125·150% 12가지 모두 옛 취소 0건·새 취소 1건. 남음: 독립 Windows 검수, 세금·법 등은 기존 계약대로.
+
+M5-C 승객 명령 옛 화면 입력 안전 R1(2026-12-23, 별도 후보): **ETS-M5C-PASSENGER-STALE-VIEW-R1 — 불러오기 전 화면에서 누른 '정착민 보내기'·'귀환시키기'가 불러온 게임에서 실행되던 것**(브랜치 `m5c/passenger-view-safety-r1`, 건설 R1 `c8acd1c` 위, PR·병합 없음, 보고서 `docs/m5c_passenger_view_safety_r1_report.md`). 건설 단추와 같은 부품(누름 취소, 밀린 입력 버리기)을 두 단추에 붙임, 이동 규칙·비용·저장 형식 변경 없음. 새 시험 87개(고치기 전 화면 시험 84개 중 72개 실패), 실제 Windows 마우스 100·125·150% 30가지 모두 옛 주문 0건·새 주문 1건. 남음: 같은 탭의 이동 취소 단추는 옛 클릭 두 번(행 선택+취소)이 밀리면 통함(확인, 미수정), 독립 Windows 검수.
+
 M5-C 건설 주문 옛 화면 입력 안전 R1(2026-12-23, 별도 후보): **ETS-M5C-CONSTRUCTION-VIEW-SAFETY-R1 — 불러온 직후 옛 지역 창에서 누른 증설(과 정착지 시험의 거주 모듈 건설 단추)이 불러온 게임의 공사가 되던 것**(브랜치 `m5c/construction-view-safety-r1`, 독립 협상 R3 위, PR·병합 없음, 보고서 `docs/m5c_construction_view_safety_r1_report.md`). R3의 공용 부품 재사용, 건설 규칙·비용 변경 없음. 새 시험 64개(R3에서 61개 실패)와 실제 Windows 입력 시험. 남음: 정착지 탭 승객 단추는 미확인, 독립 Windows 검수.
 
 M5-C 해방·독립 협상 명령 안전 R3(2026-12-23, 별도 후보): **ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R3 — R2 `07d46b7`(CI 6/8, 독립 Windows HOLD) 대체: 불러온 게임의 화면이 그려진 뒤 처리된 옛 클릭이 통과하던 것**(브랜치 `m5c/independence-command-safety-r3`, PR·병합 없음, 보고서 `docs/m5c_independence_command_safety_r3_report.md`). 공용 부품 `game/ui/stale_input.py`가 밀린 입력을 모두 비운 뒤에만 독립 탭을 연다. 새 시험 93개와 실제 Windows 입력 시험. 남음: 건설 주문의 같은 틈(별도 후보), 세금·법 등은 기존 계약대로, 독립 Windows 재검수.
