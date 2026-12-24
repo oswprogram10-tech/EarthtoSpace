@@ -22,6 +22,7 @@ from game.core.commands import DeliveryContractCommand
 from game.core.engine import SimulationCore
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
 from game.economy import delivery_settlement as D
+from game.economy import power_rules as P
 from game.ui.worker import SimWorker
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -355,3 +356,112 @@ def test_the_loader_itself_still_asks_for_a_context(saves):
     for key in ((True, False), (True, True), (False, True)):
         with pytest.raises(SaveLoadError):
             load_simulation(saves[("2035", *key)])
+
+
+# ------------------------------------------------------------ ETS-M5B-POWER-SAVE-REOPEN-R1: the power rules test (2035) is a kind too
+@pytest.fixture(scope="module")
+def power(saves, tmp_path_factory):
+    """(2100 record) -> a real power rules save, and the running game it came from."""
+    out, made = tmp_path_factory.mktemp("power"), {}
+    for e in (False, True):
+        core = SimulationCore.load_scenario(scen("2035"), m5b_power=True, endgame_settlement=e)
+        core.set_player_country(2)
+        for _ in range(6):
+            core.step_week()
+        made[e] = (save_simulation(core, out / f"power_{int(e)}.sgs"), core)
+    return made
+
+
+def power_window(monkeypatch, e: bool = False, d: bool = False, on: bool = True) -> SimWorker:
+    monkeypatch.setenv(P.ENV_FLAG, "1") if on else monkeypatch.delenv(P.ENV_FLAG, raising=False)
+    return window(monkeypatch, "2035", d, e)
+
+
+@pytest.mark.parametrize("e", (False, True))
+def test_a_power_rules_window_gets_back_to_its_own_save(e, app, saves, power, monkeypatch):
+    w = power_window(monkeypatch, e)
+    files = [power[False][0], power[True][0], *saves.values()]
+    before = [sha(p) for p in files]
+    path, _core = power[e]
+    for _ in range(2):
+        assert w._try_load(str(path), 0, 1) == 2 and w._core.state.m5b_power  # the player of the save, by its permanent number
+        w.told.clear()
+        assert w._try_load(str(saves["2035", False, False]), 0, 1) is not None
+        assert w._core.state.m5b_power == {} and "전력 규칙 시험" in w.told[-1] and "다시 열 수 있습니다" in w.told[-1]
+    assert w._try_load(str(path), 0, 1) == 2
+    twin = load_simulation(path, experiment=XS.context_of(power[e][1]))
+    assert w._core.get_state_hash() == twin.get_state_hash()
+    for _ in range(4):
+        w._core.step_week()
+        twin.step_week()
+    assert w._core.get_state_hash() == twin.get_state_hash()
+    assert before == [sha(p) for p in files] and not w.failed
+
+
+def test_a_window_without_the_rules_never_opens_a_power_save_and_says_how(app, saves, power, monkeypatch):
+    for d, e in SETS:
+        w = power_window(monkeypatch, e, d, on=False)
+        for after_normal in (False, True):
+            if after_normal:
+                assert w._try_load(str(saves["2035", False, False]), 0, 1) is not None
+            running, digest = w._core, w._core.get_state_hash()
+            assert w._try_load(str(power[False][0]), 0, 1) is None
+            assert w._core is running and running.get_state_hash() == digest and not running.state.m5b_power
+            text = w.failed[-1]
+            assert f"{P.ENV_FLAG}=1" in text and "이 저장: 전력 규칙 시험" in text and "2035년 시나리오" in text
+            assert (f"{D.ENV_FLAG} 은 끄고" in text) == d
+    w = power_window(monkeypatch)
+    assert w._try_load(str(saves["2035", True, False]), 0, 1) is None
+    assert f"{P.ENV_FLAG} 은 끄고" in w.failed[-1] and f"{D.ENV_FLAG}=1" in w.failed[-1]
+    assert w._try_load(str(power[True][0]), 0, 1) is None and f"{K.ENDGAME_FLAG}=1" in w.failed[-1]
+
+
+def test_only_a_window_started_with_the_rules_has_the_context(power):
+    assert XS._WINDOW_KINDS == (D.CONTEXT_KIND, P.CONTEXT_KIND)
+    off, on = SimulationCore.load_scenario(scen("2035")), power[False][1]
+    started = XS.context_of(on)
+    assert XS.session_context(started, off) == started and XS.session_context(XS.NO_CONTEXT, off) == XS.NO_CONTEXT
+    pair = SimulationCore.load_scenario(scen("2035"), m5b_power=True, m5b_settlement="m5b_settlement_uncrewed", m5b_combined=True)
+    assert XS.session_context(started, pair) == XS.context_of(pair)  # a running experiment is asked itself
+    assert XS.session_context(XS.context_of(pair), off) == XS.NO_CONTEXT and K.kind_of(pair) is None  # the others are as before
+
+
+def test_damaged_and_foreign_power_saves_stay_refused_after_a_normal_save(app, saves, power, monkeypatch, tmp_path):
+    w = power_window(monkeypatch)
+    assert w._try_load(str(saves["2035", False, False]), 0, 1) is not None
+    changes = (lambda p: p.update(__experiment_version__=2), lambda p: p.update(geo_map_id="elsewhere"), lambda p: p.update(__save_format__=5203),
+               lambda p: p["state"].pop("m5b_power"), lambda p: p["player"].update(uid=999), lambda p: p.update(scenario_id="scenario_1957"))
+    for i, change in enumerate(changes):
+        bad = _repack(power[False][0], tmp_path / f"bad{i}.sgs", change)
+        digest, running = sha(bad), w._core
+        assert w._try_load(str(bad), 0, 1) is None and w._core is running, i
+        w._write_save(str(bad), 0)  # nor is it written over
+        assert sha(bad) == digest, i
+
+
+def test_normal_and_power_saves_are_never_written_over_each_other(app, saves, power, monkeypatch, tmp_path):
+    w = power_window(monkeypatch)
+    names = {"normal": saves["2035", False, False], "d04": saves["2035", True, False], "record": saves["2035", False, True], "power": power[False][0]}
+    for name, src in names.items():
+        (tmp_path / f"{name}.sgs").write_bytes(src.read_bytes())
+    before = {n: sha(tmp_path / f"{n}.sgs") for n in names}
+    assert w._try_load(str(tmp_path / "power.sgs"), 0, 1) == 2
+    assert w.game_save_kind() == K.SaveKind(False, False, 2035, power=True) and w.game_save_kind().file_suffix == "_전력규칙시험"
+    for n in ("normal", "d04", "record"):
+        w._write_save(str(tmp_path / f"{n}.sgs"), 2)
+        assert sha(tmp_path / f"{n}.sgs") == before[n] and "덮어" in w.said[-1]
+    w._write_save(str(tmp_path / "new.sgs"), 2)
+    assert formats(tmp_path / "new.sgs")[0] == P.EXPERIMENT_SAVE_FORMAT and f"{P.ENV_FLAG}=1" in w.said[-1]
+    w._core.step_week()
+    old = sha(tmp_path / "new.sgs")
+    w._write_save(str(tmp_path / "new.sgs"), 2)  # its own kind: written as always
+    assert sha(tmp_path / "new.sgs") != old
+    assert w._try_load(str(tmp_path / "normal.sgs"), 0, 1) is not None
+    w._write_save(str(tmp_path / "power.sgs"), 0)
+    assert sha(tmp_path / "power.sgs") == before["power"]
+    w._write_save(str(tmp_path / "plain.sgs"), 0)
+    off = power_window(monkeypatch, on=False)
+    assert off._try_load(str(tmp_path / "normal.sgs"), 0, 1) is not None
+    off._write_save(str(tmp_path / "plain_off.sgs"), 0)
+    assert (tmp_path / "plain.sgs").read_bytes() == (tmp_path / "plain_off.sgs").read_bytes()  # the window adds nothing to a normal game
+    assert not list(tmp_path.glob("*.tmp*"))
