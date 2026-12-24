@@ -175,7 +175,12 @@ def test_a_notice_only_at_the_wrong_place_is_refused_twice(tmp_path):
 def test_an_unrequired_file_under_the_notice_folder_is_refused(tmp_path, rel):
     doc = _doc()
     pay = _payload(tmp_path, doc, extra={rel: b"stray"})
-    assert gl.check_payload(pay, doc) == [f"{rel}: under {gl.NOTICE_ROOT}/ but not a notice that an allowlisted model requires"]
+    if (pay / LIC).read_bytes() == b"stray":
+        # a case-insensitive file system (Windows): the other spelling IS the canonical file, now with other bytes
+        assert rel.casefold() == LIC.casefold()
+        assert gl.check_payload(pay, doc) == [f"{LIC}: bytes differ from the recorded size/SHA-256 of notice pack-x/license (license)"]
+    else:
+        assert gl.check_payload(pay, doc) == [f"{rel}: under {gl.NOTICE_ROOT}/ but not a notice that an allowlisted model requires"]
 
 
 def test_with_nothing_approved_any_notice_file_is_refused_and_an_empty_payload_passes(tmp_path):
