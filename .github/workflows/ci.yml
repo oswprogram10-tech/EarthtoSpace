@@ -140,15 +140,18 @@ jobs:
         with:
           python-version: "3.12"
 
+      # one command per step: in one pwsh step only the last command's exit code decides, so a failure above could pass
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
+        run: pip install -e ".[dev]"
 
       - name: Verify packaging scripts & M1/M2 app entrypoints
-        run: |
-          pytest -v tests/test_build_m1_app.py tests/test_m2_playable.py -k "packaging"
-          python -m py_compile build/m1_app.py build/m2_app.py build/numba_cache.py
+        run: pytest -v tests/test_build_m1_app.py tests/test_m2_playable.py -k "packaging"
+
+      - name: Compile the M1/M2 app entrypoints
+        run: python -m py_compile build/m1_app.py build/m2_app.py build/numba_cache.py
 
       - name: Whole game window at 100, 125 and 150 % with the Windows fonts
         run: pytest -v tests/test_window_fit.py tests/test_small_screen_window.py tests/test_plant_cause_r6.py tests/test_ui_shared_window.py
