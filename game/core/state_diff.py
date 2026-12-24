@@ -682,6 +682,9 @@ class StateDiff:
     power_rules: str = ""  # ETS-M5B-POWER-RULES-R1: the notice while the opt-in power rules are on ("" = OFF)
     # ETS-M5C-D04-LIFESUPPORT-R1: last week's oxygen/water need, delivery and payers by region id (read-only)
     life_support: Mapping[int, _ls_account.LifeSupportAccount] = field(default_factory=dict)
+    # ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R2: the UI worker's load generation of the game shown (game.ui.worker stamps it;
+    # the engine never reads it). -1 = not from the worker.
+    timeline: int = -1
 
 
 def _ro(arr) -> np.ndarray:
