@@ -1195,8 +1195,12 @@ class MainWindow(QMainWindow):
         self._save_to(self._pick_save_path())
 
     def _on_save_refused(self, path: str, reason: str) -> None:
-        """R2: between the choice and the write another save took the name (or the file there cannot be judged any more)."""
-        self._save_to(path, reason)
+        """R2: between the choice and the write another save took the name (or the file there cannot be judged any more). A window
+        that is closing leaves it to its own question (_on_close_save_settled)."""
+        if getattr(self, "_close_pending", False):
+            return
+        for p, why in self.worker.take_refused_saves():
+            self._save_to(p, why)
 
     def _save_to(self, path: str, reason: str = "") -> None:
         """Ask the worker to write the game to ``path``, with what the player saw there: no file (it may only be created) or a file
@@ -1333,6 +1337,8 @@ class MainWindow(QMainWindow):
         except (RuntimeError, TypeError):
             pass
         errors = self.worker.take_final_save_errors()
+        refused = self.worker.take_refused_saves()  # R2: these need another name; the same one would only fail again
+        errors += [x for x in refused if x not in errors]  # refused just before the stop was asked: not asked about yet
         if not errors:
             self._close_confirmed = True
             self._close_pending = False
@@ -1340,8 +1346,7 @@ class MainWindow(QMainWindow):
             return
         from game.core import save_kind
 
-        refused = self.worker.take_refused_saves()  # R2: these need another name; the same one would only fail again
-        new = {p: str(save_kind.free_name(p, self.worker.game_save_kind())) for p, _ in errors if p in refused}
+        new = {p: str(save_kind.free_name(p, self.worker.game_save_kind())) for p, _ in refused}
         text = "\n".join(f"{p}: {r}" for p, r in errors)
         if new:
             text += "\n\n'다시 저장'을 누르면 새 파일로 저장합니다: " + ", ".join(Path(n).name for n in new.values())

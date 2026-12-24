@@ -85,7 +85,7 @@ class SimWorker(QThread):
     pilot_player_restored = Signal(int)
     load_failed = Signal(str)
     # ETS-M5C-POST76 R2: (path, reason) nothing was written because of what is at that name; the window asks for another name.
-    # Not sent once a stop was asked: then the outcome waits in take_final_save_errors()
+    # Not sent once a stop was asked. Either way it stays in take_refused_saves() until the window has taken it
     save_refused = Signal(str, str)
     load_explained = Signal(str)  # ETS-M5C-POST76: after load_finished, only if a setting is off or newly on in that game
     # M42-010: the map's static facts (names, markers, capitals) of the game now running, sent after a
@@ -127,7 +127,7 @@ class SimWorker(QThread):
         # ETS-M5C-POST76 R2: accepted saves whose name was free when it was chosen: they may only create that file. Kept until it is
         # written, so also a retry never replaces a file that somebody else made meanwhile
         self._new_only: set[str] = set()
-        self._refused_at_close: set[str] = set()
+        self._refused: list[tuple[str, str]] = []  # (path, reason) refused saves the player has not been asked about yet
         self._saving: bool = False  # a taken save has not finished yet (written or failed)
         # paths of the batch being written: no week runs while a batch is written, so a request for one of them asks for the very
         # snapshot already being (or just) written and is coalesced; a request after the batch (a week may have run) is a new save
@@ -320,9 +320,9 @@ class SimWorker(QThread):
             return True
 
     def save_outstanding(self) -> bool:
-        """An accepted save is queued or being written: closing must wait for its outcome."""
+        """An accepted save is queued or being written, or was refused and nobody has been asked yet (R2): closing must wait."""
         with self._control_lock:
-            return bool(self._pending_save_paths) or self._saving
+            return bool(self._pending_save_paths) or self._saving or bool(self._refused)
 
     def take_final_save_errors(self) -> list[tuple[str, str]]:
         """(path, reason) of the saves that failed after a stop was asked; each is returned once."""
@@ -341,10 +341,11 @@ class SimWorker(QThread):
         with self._control_lock:
             self._stop_requested = True
 
-    def take_refused_saves(self) -> set[str]:
-        """R2: those of the failed final saves that need another name (trying the same name again cannot help)."""
+    def take_refused_saves(self) -> list[tuple[str, str]]:
+        """R2: (path, reason) of saves that need another name; each is returned once, to whoever asks the player about it: the
+        window's question while playing, or the question of a window that is closing."""
         with self._control_lock:
-            out, self._refused_at_close = self._refused_at_close, set()
+            out, self._refused = self._refused, []
             return out
 
     def retry_saves(self, paths: list[str], new_files: tuple[str, ...] = ()) -> None:
@@ -585,8 +586,8 @@ class SimWorker(QThread):
                 refused, stopping = isinstance(exc, save_kind.SaveRefused), self._stop_requested
                 if stopping:  # the window is waiting for this outcome (also when the stop came during the write)
                     self._final_save_errors.append((save_p, f"{exc}"))
-                    if refused:
-                        self._refused_at_close.add(save_p)
+                if refused:
+                    self._refused.append((save_p, f"{exc}"))
             log.error("저장 실패(기존 파일은 그대로): %s", exc)
             self.status_message.emit(f"저장 실패: {exc}")
             if refused and not stopping:

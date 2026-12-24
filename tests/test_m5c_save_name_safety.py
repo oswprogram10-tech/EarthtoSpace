@@ -363,17 +363,18 @@ def test_a_retry_keeps_what_was_seen(app, monkeypatch, tmp_path):  # noqa: F811
         w.start()
         assert w.wait(30000)
     (failed, why), = w.take_final_save_errors()
-    assert why == "disk" and w.take_refused_saves() == set()
+    assert why == "disk" and w.take_refused_saves() == []
     other._write_save(str(p), 0)
     digest = sha(p)
     w.retry_saves([failed])
     assert w.wait(30000)
     (_, why), = w.take_final_save_errors()
-    assert why == K.MSG_TAKEN and sha(p) == digest and w.take_refused_saves() == {str(p)}
+    assert why == K.MSG_TAKEN and sha(p) == digest and w.take_refused_saves() == [(str(p), K.MSG_TAKEN)]
 
 
+@pytest.mark.parametrize("before_the_stop", (False, True), ids=("while-closing", "just-before"))
 @pytest.mark.parametrize("answer", ("retry", "close"))
-def test_closing_offers_a_new_file_for_a_taken_name(answer, app, monkeypatch, tmp_path):  # noqa: F811
+def test_closing_offers_a_new_file_for_a_taken_name(answer, before_the_stop, app, monkeypatch, tmp_path):  # noqa: F811
     from game.ui.main_window import MainWindow
 
     other, p, asked = later(window(monkeypatch, "2035", False, False), 4), tmp_path / "x.sgs", []
@@ -381,12 +382,20 @@ def test_closing_offers_a_new_file_for_a_taken_name(answer, app, monkeypatch, tm
     win = MainWindow(scen("2035"), player_country_id=0, start_worker=False)
     win.show()
     monkeypatch.setattr(win, "_ask_close_after_failed_save", lambda text: (asked.append(text), answer)[1])
-    assert win.worker.request_save(p, new_only=True)
+    monkeypatch.setattr(win, "_ask_new_save_name", lambda *a: pytest.fail("a closing window asks its own question"))
     other._write_save(str(p), 0)
-    digest = sha(p)
-    win.close()  # the save is still queued: the window waits for it
-    win.worker.start()
+    digest, w = sha(p), win.worker
     end = time.time() + 60
+    with w._core_lock:  # the thread runs but cannot write yet
+        w.start()
+        assert w.request_save(p, new_only=True)
+        if not before_the_stop:
+            win.close()  # the save is not written yet: the window waits for it
+    if before_the_stop:  # refused while playing; the window closes before it has got round to the question
+        while not w._refused and time.time() < end:
+            time.sleep(0.005)
+        assert w.save_outstanding()
+        win.close()
     while win.isVisible() and time.time() < end:
         QApplication.processEvents()
         time.sleep(0.01)
