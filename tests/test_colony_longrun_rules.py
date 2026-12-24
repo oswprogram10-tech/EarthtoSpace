@@ -1,7 +1,8 @@
 """ETS-COLONY-LONGRUN-COLLAPSE-R1: the three rules that keep Bennu and Ceres alive in long 2035 games.
 
 1. Settlers have the worker profession the base lacks most (only laborers went before).
-2. A space plant short of cash does not raise its wage (it ran out of money for fuel before).
+2. A space plant short of cash does not raise its wage (it ran out of money for fuel before). Its cash is that of the
+   week's start: what it has bought since does not count (R3).
 3. The independence rule counts imported alloys and steel, which cannot be stored, as dependence.
 """
 
@@ -20,12 +21,15 @@ from game.core.constants import (
     TIER_POWER,
     TIER_RADIATOR,
 )
+from game.core import engine as engine_mod
 from game.core.engine import SimulationCore
+from game.core.persistence import load_simulation
 from game.economy.accounting import LOW_CASH_BUFFER_SHARE, stage7_accounting_and_dividends
 from game.politics.independence import _compute_local_self_sufficiency_pct, compute_region_independence_metrics
 from game.population.lifecycle import _stage8_apply_generations_and_migration_serial
 
 ROOT = Path(__file__).resolve().parents[1]
+SHIPYARD_SAVE = ROOT / "tests" / "fixtures" / "colony_longrun_r2" / "leo_shipyard_w3745.sav"
 S2035 = ROOT / "data" / "scenario_2035.json"
 ALLOYS, STEEL = int(GOOD_ID_BY_CODE["goods.alloys"]), int(GOOD_ID_BY_CODE["goods.steel"])
 
@@ -103,6 +107,49 @@ def test_a_space_plant_short_of_cash_does_not_raise_its_wage(core):
     b = _plant(st, st.region_code_to_idx["neo_bennu"], TIER_POWER)
     assert _wage_step(st, b, LOW_CASH_BUFFER_SHARE - 0.01) == 1.0
     assert _wage_step(st, b, LOW_CASH_BUFFER_SHARE + 0.01) == pytest.approx(1.02)
+
+
+@pytest.mark.parametrize("start, now, factor", [(0.26, 0.24, 1.02), (0.25, 0.01, 1.02), (0.24, 0.26, 1.0), (0.249999, 0.9, 1.0)])
+def test_only_the_cash_of_the_weeks_start_counts(core, start, now, factor):
+    """R3: neither what the plant bought (cash down) nor a grant for a finished building (cash up) changes the answer."""
+    st = core.state
+    b = _plant(st, st.region_code_to_idx["neo_bennu"], TIER_POWER)
+    st.bldg_cash_reserve[b], opening = now * st.bldg_max_reserve[b], st.bldg_cash_reserve.copy()
+    opening[b] = start * st.bldg_max_reserve[b]
+    st.bldg_revenue[b], st.bldg_input_cost[b] = 1e5, 0.0
+    st.bldg_employment_ratio[b] = np.float32(0.5)
+    st.bldg_wage_rate[b], st.bldg_is_bankrupt[b] = 1.0, 0
+    stage7_accounting_and_dividends(st, opening)
+    assert st.bldg_wage_rate[b] == pytest.approx(factor)
+
+
+@pytest.mark.parametrize("cash, factor", [(150121.5028877801, 1.02), (150000.0, 1.02), (149999.99, 1.0)])
+def test_leo_shipyard_of_week_3746_raises_its_wage_on_its_opening_cash(monkeypatch, cash, factor):
+    """The real case of the independent review: 2035, seed 1000, AI on (player country 4), saved by the R2 code at week 3745.
+
+    The shipyard opens the week with 150,121.50 of the 150,000 it needs, then buys inputs for 2,091.61. R2 read the
+    148,029.90 left after that and refused the raise. The other two openings are the two sides of the line.
+    """
+    c = load_simulation(SHIPYARD_SAVE)
+    st, b, at_stage7 = c.state, 47, []
+    assert (int(st.current_week), st.bldg_idx_to_key[b]) == (3745, "building.orbital_shipyard")
+    assert st.region_idx_to_code[int(st.bldg_region_id[b])] == "earth_leo_hub"
+    assert (float(st.bldg_cash_reserve[b]), float(st.bldg_max_reserve[b])) == (150121.5028877801, 600000.0)
+    st.bldg_cash_reserve[b], wage = cash, float(st.bldg_wage_rate[b])
+    orig = engine_mod.stage7_accounting_and_dividends
+
+    def seen(state, *args):
+        at_stage7.append(float(state.bldg_cash_reserve[b]))
+        orig(state, *args)
+
+    monkeypatch.setattr(engine_mod, "stage7_accounting_and_dividends", seen)
+    c.step_week()
+    bought = float(st.bldg_input_cost[b])
+    assert bought == pytest.approx(2091.606116465624) and at_stage7 == [pytest.approx(cash - bought)]
+    assert at_stage7[0] < LOW_CASH_BUFFER_SHARE * 600000.0  # below the line in all three, only after the purchase
+    assert float(st.bldg_employment_ratio[b]) < 1.0
+    assert st.bldg_revenue[b] - bought - st.bldg_wages_paid[b] - st.bldg_taxes_paid[b] == pytest.approx(1601.599, abs=0.01)
+    assert float(st.bldg_wage_rate[b]) == pytest.approx(wage * factor, rel=1e-12)
 
 
 def test_earth_plants_keep_the_old_wage_rule(core):

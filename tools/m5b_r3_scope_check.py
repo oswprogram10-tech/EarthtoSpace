@@ -76,10 +76,10 @@ def run_case(scenario: str, code: str, key: str, mode: str) -> dict:
     seen: dict = {"idle_before_tick": {p: int(v) for p, v in zip((2, 4, 6), core._idle_workers_by_profession(r)[[2, 4, 6]])}}
     orig = engine_mod.stage7_accounting_and_dividends
 
-    def wrapped(state):
+    def wrapped(state, *args):
         seen["level"] = int(state.bldg_level[b])
         seen["staff"] = {int(p): int(n) for p, n in enumerate(state.bldg_employed_by_prof[b]) if n}
-        orig(state)
+        orig(state, *args)
         seen["wages"] = round(float(state.bldg_wages_paid[b]), 6)
         seen["cash_after_payroll"] = round(float(state.bldg_cash_reserve[b]), 6)
         seen["wage_rate"] = round(float(state.bldg_wage_rate[b]), 6)

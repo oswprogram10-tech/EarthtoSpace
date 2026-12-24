@@ -32,12 +32,12 @@ def _record_stage7_staff(monkeypatch) -> list[tuple[int, int, int]]:
     seen: list[tuple[int, int, int]] = []
     orig = engine_mod.stage7_accounting_and_dividends
 
-    def wrapped(st):
+    def wrapped(st, *args):
         r = int(st.region_code_to_idx[repro.SITE])
         for b in np.flatnonzero(st.bldg_region_id == r):
             if st.bldg_idx_to_key[int(b)] == repro.FACILITY:
                 seen.append((int(st.current_week), int(st.bldg_level[b]), int(st.bldg_employed_by_prof[b].sum())))
-        orig(st)
+        orig(st, *args)
 
     monkeypatch.setattr(engine_mod, "stage7_accounting_and_dividends", wrapped)
     return seen

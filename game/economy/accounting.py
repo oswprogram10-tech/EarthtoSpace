@@ -309,6 +309,7 @@ def _stage7_compute_pnl_parallel(
     bldg_min_input_ratio: np.ndarray,
     bldg_prev_tick_actual_output: np.ndarray,
     bldg_lost_out: np.ndarray,
+    week_start_cash: np.ndarray,
 ) -> None:
     """Parallel per-building PnL, reserve retention, and bankruptcy state transitions."""
     for b in prange(n_buildings):
@@ -336,11 +337,12 @@ def _stage7_compute_pnl_parallel(
 
         # A space plant short of cash at the start of the week does not bid wages up: people cannot commute to a base,
         # so a job nobody there can fill only drained the plant until it could not buy its fuel
-        # (docs/colony_longrun_collapse_r1_report.md). Earth plants keep the old rule.
+        # (docs/colony_longrun_collapse_r1_report.md). Earth plants keep the old rule. The balance is the one before this
+        # week's purchases (R3): stages 3 and 4 have already paid for the inputs out of bldg_cash_reserve by now.
         hold_wage = (
             region_has_atmosphere[bldg_region_id[b]] == 0
             and bldg_max_reserve[b] > 0.0
-            and bldg_cash_reserve[b] < LOW_CASH_BUFFER_SHARE * bldg_max_reserve[b]
+            and week_start_cash[b] < LOW_CASH_BUFFER_SHARE * bldg_max_reserve[b]
         )
 
         # Credit revenue to building cash reserve
@@ -525,8 +527,14 @@ def _stage7_distribute_transfers_serial(
                     pop_cash[p] += reg_wages * (float(pop_size[p]) / reg_worker_pop)
 
 
-def stage7_accounting_and_dividends(state: SimState) -> None:
-    """Execute Stage 7 PnL, wage/tax payment, and single-owner dividend distribution."""
+def stage7_accounting_and_dividends(state: SimState, week_start_cash: np.ndarray | None = None) -> None:
+    """Execute Stage 7 PnL, wage/tax payment, and single-owner dividend distribution.
+
+    ``week_start_cash`` is every building's cash before the week's first payment; the engine takes it. Without it
+    (stage 7 called on its own, nothing bought before) the present balance is that balance.
+    """
+    if week_start_cash is None:
+        week_start_cash = state.bldg_cash_reserve.copy()
     n_buildings = state.bldg_id.shape[0]
     bldg_dividend_out = np.zeros(n_buildings, dtype=np.float64)
     bldg_lost_out = np.zeros((n_buildings, 4), dtype=np.float64)
@@ -558,6 +566,7 @@ def stage7_accounting_and_dividends(state: SimState) -> None:
         state.bldg_min_input_ratio,
         state.bldg_prev_tick_actual_output,
         bldg_lost_out,
+        week_start_cash,
     )
     if pop_v2:
         from game.economy.income_v2 import stage7_distribute_v2

@@ -76,10 +76,10 @@ def _complete_at_payroll(monkeypatch, core: SimulationCore, orders: list[tuple[s
     seen: dict = {}
     orig = engine_mod.stage7_accounting_and_dividends
 
-    def wrapped(state):
+    def wrapped(state, *args):
         seen["level"] = [int(state.bldg_level[b]) for b in targets]
         seen["staff"] = [{int(p): int(n) for p, n in enumerate(state.bldg_employed_by_prof[b]) if n} for b in targets]
-        orig(state)
+        orig(state, *args)
         seen["wages"] = [float(state.bldg_wages_paid[b]) for b in targets]
 
     monkeypatch.setattr(engine_mod, "stage7_accounting_and_dividends", wrapped)

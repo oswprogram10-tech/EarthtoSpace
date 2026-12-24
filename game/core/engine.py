@@ -1635,6 +1635,9 @@ class SimulationCore:
         self.last_week_events = []
 
         treasury_before = st.country_treasury.copy()
+        # What every building starts the week with, before any payment: stage 7 judges a space plant's wage raise by it
+        # (nothing is reserved between weeks). Used up within this tick, so neither saved nor hashed.
+        week_start_cash = st.bldg_cash_reserve.copy()
         # B2-FIX-02 N01: a pop model 2 state always enters the tick in the canonical layout (rows in UID
         # order), so no result depends on where a row happens to be stored. No-op for the legacy model.
         _layout.canonicalize(st)
@@ -1762,7 +1765,7 @@ class SimulationCore:
         pop_v2 = int(st.pop_model_version) == 2
         if pop_v2:
             _income.begin(st, int(st.current_week))  # B2 income ledger (pop model 2 only)
-        stage7_accounting_and_dividends(st)
+        stage7_accounting_and_dividends(st, week_start_cash)
         if pop_v2:
             # Stage 7c (B2): public payroll of bureaucrats, soldiers, academics and clergy, from the treasury
             stage7_public_payroll(st)

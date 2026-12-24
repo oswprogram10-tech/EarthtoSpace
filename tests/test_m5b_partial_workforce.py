@@ -33,7 +33,7 @@ def _payroll_view(monkeypatch, keys=(repro.FACILITY,)) -> list[dict]:
     seen: list[dict] = []
     orig = engine_mod.stage7_accounting_and_dividends
 
-    def wrapped(st):
+    def wrapped(st, *args):
         r = int(st.region_code_to_idx[repro.SITE])
         bs = {st.bldg_idx_to_key[int(b)]: int(b) for b in np.flatnonzero(st.bldg_region_id == r)}
         rp = np.flatnonzero((st.pop_region_id == r) & (st.pop_size > 0))
@@ -41,7 +41,7 @@ def _payroll_view(monkeypatch, keys=(repro.FACILITY,)) -> list[dict]:
         row = {"week": int(st.current_week) + 1,
                "staff": {k: st.bldg_employed_by_prof[bs[k]].copy() for k in keys},
                "level": {k: int(st.bldg_level[bs[k]]) for k in keys}}
-        orig(st)
+        orig(st, *args)
         row["wages"] = {k: float(st.bldg_wages_paid[bs[k]]) for k in keys}
         row["resident_cash_gain"] = float(st.pop_cash[rp].sum()) - before
         seen.append(row)
