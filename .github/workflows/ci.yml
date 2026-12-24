@@ -181,9 +181,11 @@ jobs:
         run: pytest -v tests/test_engine1_spin_reopen.py
 
       - name: Pluto and Charon from plu060, file release on Windows (synthetic files; real-file tests NOT_RUN)
-        run: |
-          pytest -v -rs tests/test_engine1_pluto_system.py tests/test_engine1_pluto_r2.py
-          pytest -v -rs tests/test_engine1_pluto_r2_gpu.py
+        run: pytest -v -rs tests/test_engine1_pluto_system.py tests/test_engine1_pluto_r2.py
+
+      # own step: in one pwsh step only the last command's exit code decides, so a failure above could pass
+      - name: Pluto and Charon GPU path on Windows (own process; EGL tests skip without EGL)
+        run: pytest -v -rs tests/test_engine1_pluto_r2_gpu.py
 
       - name: 2100 settlement window and saves with the Windows fonts (default OFF candidate)
         run: pytest -v tests/test_endgame_settlement_ui.py
