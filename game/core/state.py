@@ -385,6 +385,9 @@ class SimState:
     # an explicit isolated choice (resource_discovery=True, ETS_M46_RESOURCE_DISCOVERY=1) on the 1836 scenario; saved
     # only inside its own experimental envelope.
     m46_resources: dict = field(default_factory=dict)
+    # ETS-M5B-AI-SUPPLY-R1 comparison experiment (game.ai.supply_growth). Empty dict = OFF (the default): nothing computed, saved or
+    # hashed. ON only by an explicit choice at the start of a 2035 game; saved only inside its own experimental envelope.
+    m5b_ai_supply: dict = field(default_factory=dict)
 
     @classmethod
     def allocate(
@@ -862,6 +865,11 @@ class SimState:
             from game.history.resource_discovery import hash_update as _resource_hash
 
             _resource_hash(h, self)
+        if self.m5b_ai_supply:
+            # M5-B AI supply experiment; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.ai.supply_growth import hash_update as _supply_hash
+
+            _supply_hash(h, self)
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

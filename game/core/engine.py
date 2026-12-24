@@ -470,6 +470,7 @@ class SimulationCore:
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,
         endgame_settlement: bool | None = None,
+        m5b_ai_supply: str | None = None,
     ) -> "SimulationCore":
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
                                          pol21_profile=pol21_profile, farm_pilot=farm_pilot,
@@ -478,7 +479,8 @@ class SimulationCore:
                                          civil_journal=civil_journal, m5b_settlement=m5b_settlement,
                                          m5b_power=m5b_power, m5b_combined=m5b_combined,
                                          m5c_delivery=m5c_delivery,
-                                         resource_discovery=resource_discovery, resource_data=resource_data)
+                                         resource_discovery=resource_discovery, resource_data=resource_data,
+                                         m5b_ai_supply=m5b_ai_supply)
         core = cls(state)
         if endgame_settlement is None:
             endgame_settlement = endgame_settlement_requested()

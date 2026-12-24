@@ -149,6 +149,12 @@ def _encode_state(state: SimState) -> dict[str, Any]:
 
                 payload[f.name] = _resource_encode(state)
             continue
+        if f.name == "m5b_ai_supply":
+            if val:  # M5-B AI supply experiment block; OFF writes nothing (OFF saves stay byte-identical)
+                from game.ai.supply_growth import encode as _supply_encode
+
+                payload[f.name] = _supply_encode(state)
+            continue
         if isinstance(val, np.ndarray):
             payload[f.name] = {
                 "__ndarray__": True,
@@ -189,7 +195,8 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
         if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal",
-                                                  "m5b_settlement", "m5b_power", "m5c_delivery", "m46_resources"):
+                                                  "m5b_settlement", "m5b_power", "m5c_delivery", "m46_resources",
+                                                  "m5b_ai_supply"):
             continue
         raw = payload[f.name]
         try:
@@ -280,6 +287,13 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             state.m46_resources = _resource_decode(payload["m46_resources"], state)
         except (ResourcePilotError, KeyError, TypeError, ValueError) as exc:
             raise SaveLoadError(f"자원 발견 시험판(M4-6) 저장 블록이 손상되었습니다 ({exc})") from exc
+    if payload.get("m5b_ai_supply"):
+        from game.ai.supply_growth import AiSupplyError, decode as _supply_decode
+
+        try:
+            state.m5b_ai_supply = _supply_decode(payload["m5b_ai_supply"], state)
+        except (AiSupplyError, KeyError, TypeError, ValueError) as exc:
+            raise SaveLoadError(f"[잘못된 저장] AI 수급 증설 비교 실험(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
     if version == 2 and state.province_uid.shape[0] > 0 and state.province_kind.shape[0] == state.province_uid.shape[0]:
         # Format 2 had no fingerprint: compute it from the arrays; geography_errors still checks them.
         from game.geo.regions import STATIC_GEO_FIELDS, static_geo_hash
@@ -592,6 +606,9 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.history.resource_discovery import errors as resource_errors
 
     errors.extend(resource_errors(state))  # M4-6 resource discovery block (empty when OFF)
+    from game.ai.supply_growth import errors as supply_errors
+
+    errors.extend(supply_errors(state))  # M5-B AI supply experiment block (empty when OFF)
     return errors
 
 
@@ -651,6 +668,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
         from game.history.civil_journal import wrap as _journal_wrap
 
         payload = _journal_wrap(core, payload)
+    elif core.state.m5b_ai_supply:
+        # ETS-M5B-AI-SUPPLY-R1: its own envelope, also with the power rules beside it, so no session without it plays the game on
+        from game.ai.supply_growth import wrap as _supply_wrap
+
+        payload = _supply_wrap(core, payload)
     elif core.state.m5b_settlement and core.state.m5b_power:
         # ETS-M5B-COMBINED-SETTLEMENT-ENVELOPE-R1: both tests in one game get a third envelope, never one of the single ones
         from game.space.settlement_power import wrap as _pair_wrap
@@ -770,6 +792,10 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if _rd.is_payload(payload) or _rd.raw_marks_envelope(raw_bytes):
         # ETS-M46 resource discovery: decoded again with the same repeated-key check (other saves: unchanged)
         payload = _rd.strict_unpack(raw_bytes)
+    from game.ai import supply_growth as _supply
+
+    if _supply.is_payload(payload):
+        payload = _supply.strict_unpack(raw_bytes)  # ETS-M5B-AI-SUPPLY-R1: the same repeated-key check (other saves: unchanged)
 
     from game.core import experiment_save as _xs
 
@@ -779,7 +805,7 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
 
     player = None
     farm_player = treaty_player = relief_player = journal_player = pilot_player = settle_player = False
-    resource_player = power_player = delivery_player = False
+    resource_player = power_player = delivery_player = supply_player = False
     if _rd.is_payload(payload):  # ETS-M46 resource discovery envelope: only a session with the same data
         payload, player = _rd.unwrap(payload, experiment)
         resource_player = True
@@ -789,6 +815,9 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     elif _journal.is_payload(payload):  # ETS-M5A civilian journal envelope: only an opted-in 1957 journal session
         payload, player = _journal.unwrap(payload, experiment)
         journal_player = True
+    elif _supply.is_payload(payload):  # ETS-M5B-AI-SUPPLY-R1 envelope: only a session started with the same parts
+        payload, player = _supply.unwrap(payload, experiment)
+        supply_player = power_player = True  # the power rules' block may be in it; the player is found the same way
     elif _pair.is_payload(payload):  # ETS-M5B combined envelope: only a session started with both tests
         payload, player = _pair.unwrap(payload, experiment)
         settle_player = power_player = True  # both blocks are in their own envelope; the player is found the same way
@@ -838,6 +867,9 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
     if not delivery_player and isinstance(payload, dict) and "m5c_delivery" in payload:
         # a delivery settlement block outside its own envelope is never opened
         raise SaveLoadError(_delivery.MSG_PLAIN_BLOCK)
+    if not supply_player and isinstance(payload, dict) and "m5b_ai_supply" in payload:
+        # an AI supply experiment block outside its own envelope is never opened
+        raise SaveLoadError(_supply.MSG_PLAIN_BLOCK)
     _check_payload(payload)
     try:
         state = _decode_state(payload)

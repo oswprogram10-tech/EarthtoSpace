@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import deque
 import math
 
+from game.ai import supply_growth
 from game.ai.determinism import country_key, hash_uint64
 from game.ai.profiles import (
     DEFAULT_PROFILE,
@@ -285,6 +286,9 @@ def _diagnose_space_colony(
     o2_low = o2_cap > 0.0 and (float(snapshot.region_stockpile[r, 10]) / o2_cap) < 0.20
     h2o_cap = float(snapshot.region_stockpile_max[r, 11])
     h2o_low = h2o_cap > 0.0 and (float(snapshot.region_stockpile[r, 11]) / h2o_cap) < 0.20
+    if "OXYGEN" in snapshot.ai_supply:  # experiment, OFF by default (game.ai.supply_growth)
+        o2_low = o2_low and supply_growth.tank_is_running_dry(snapshot, r, LOCAL_OXYGEN)
+        h2o_low = h2o_low and supply_growth.tank_is_running_dry(snapshot, r, LOCAL_WATER)
 
     # Fast-path when colony has zero deficits and healthy buffers without pending in-transit ETA risks
     if (
@@ -428,6 +432,8 @@ def _is_space_node_in_crisis(snapshot: StateSnapshot, r: int) -> bool:
         if sp_idx >= 0:
             cap = float(snapshot.region_stockpile_max[r, sp_idx])
             if cap > 0.0 and (float(snapshot.region_stockpile[r, sp_idx]) / cap) < 0.20:
+                if "OXYGEN" in snapshot.ai_supply and not supply_growth.tank_is_running_dry(snapshot, r, lg_idx):
+                    continue  # experiment, OFF by default
                 return True
     return False
 
@@ -517,6 +523,8 @@ def evaluate_l1_emergency(snapshot: StateSnapshot, country_id: int) -> list[Comm
                 # Throttle Tier 3 industry on site r to save power, thermal, and water_ice
                 for b in site_bldgs:
                     if int(snapshot.bldg_tier[b]) == TIER_INDUSTRY and float(snapshot.bldg_throttle[b]) > 0.55:
+                        if "OXYGEN" in snapshot.ai_supply and supply_growth.keeps_digging(snapshot, b):
+                            continue  # experiment, OFF by default
                         cmds.append(
                             ChangePMCommand(
                                 country_id=country_id,
@@ -785,6 +793,7 @@ def evaluate_l2_economy(
         ice_sp_l2 = ice_id_l2 - STOCKPILE_OFFSET
         nf_id_l2 = GOOD_ID_BY_CODE["goods.nuclear_fuel"]
         nf_sp_l2 = nf_id_l2 - STOCKPILE_OFFSET
+        ice_wanted = supply_growth.ice_wanted(snapshot) if "MINE" in snapshot.ai_supply else 0.0  # experiment, OFF by default
         sourced: dict[int, bool] = {}  # material good -> does it exist anywhere now (asked once per good)
 
         def has_source(g: int) -> bool:
@@ -811,6 +820,12 @@ def evaluate_l2_economy(
             space_hab_def = float(snapshot.region_local_goods[r, LOCAL_HABITATION, 3]) if is_space else 0.0
             space_shield_def = float(snapshot.region_local_goods[r, LOCAL_SHIELDING, 3]) if is_space else 0.0
 
+            mine_stop: dict[int, str] = {}  # experiment, OFF by default: ice mine -> what keeps it from another level
+            if is_space and "MINE" in snapshot.ai_supply:
+                for b in bldgs_by_region.get(r, ()):
+                    if supply_growth.digs_ice(snapshot, b):  # Psyche's mine digs metals: the stop at level 4 stays
+                        mine_stop[b] = supply_growth.mine_blocked_by(snapshot, b, ice_wanted)
+
             for b in bldgs_by_region.get(r, ()):
                 if snapshot.bldg_is_bankrupt.shape[0] > b and int(snapshot.bldg_is_bankrupt[b]) != 0:
                     continue
@@ -821,7 +836,9 @@ def evaluate_l2_economy(
                 # Avoid prematurely doubling life-support or fission burn on space colonies without buffer or deficit
                 if is_space and canon_key == "building.life_support_plant" and (space_ice_ratio < 0.55 or (space_o2_def <= 0.05 and space_h2o_def <= 0.05)):
                     continue
-                if is_space and canon_key == "building.space_reactor" and (space_nf_ratio < 0.70 or space_pwr_def <= 0.05):
+                if is_space and canon_key == "building.space_reactor" and (
+                    space_nf_ratio < 0.70 or (space_pwr_def <= 0.05 and "power" not in mine_stop.values())
+                ):
                     continue
                 if is_space and canon_key in ("building.space_hab_module", "building.radiation_shield_dome") and (space_ice_ratio < 0.35 or space_nf_ratio < 0.35):
                     continue
@@ -839,7 +856,9 @@ def evaluate_l2_economy(
                     continue
                 if is_space and canon_key == "building.radiation_shield_dome" and space_shield_def <= 0.05:
                     continue
-                if is_space and canon_key == "building.space_isru_plant" and (space_nf_ratio < 0.45 or int(snapshot.bldg_level[b]) >= 4):
+                if is_space and canon_key == "building.space_isru_plant" and (
+                    space_nf_ratio < 0.45 or (mine_stop[b] != "" if b in mine_stop else int(snapshot.bldg_level[b]) >= 4)
+                ):
                     continue
                 spec = get_module_spec(mod_key)
                 cspec = get_construction_spec(canon_key)

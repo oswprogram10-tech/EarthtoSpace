@@ -125,6 +125,11 @@ def _state_context_of(core) -> ExperimentContext:
             from game.history.civil_journal import CONTEXT_KIND as _JOURNAL_KIND
 
             return ExperimentContext(True, "scenario_1957", str(st.geo_map_id), _JOURNAL_KIND)
+        if st is not None and getattr(st, "m5b_ai_supply", None):
+            # ETS-M5B-AI-SUPPLY-R1: a running experiment opens only saves of the same parts, with or without the power rules as it runs
+            from game.ai.supply_growth import session_kind as _supply_kind
+
+            return ExperimentContext(True, str(st.m5b_ai_supply.get("scenario_id", "")), str(st.geo_map_id), _supply_kind(st))
         settle = getattr(st, "m5b_settlement", None) if st is not None else None
         if settle and str(settle.get("scenario_id", "")) == "scenario_2035":
             # ETS-M5B: a running settlement test start opens only its own saves (Shackleton's or Arcadia's kind)

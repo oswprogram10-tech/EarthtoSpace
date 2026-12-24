@@ -213,6 +213,9 @@ class StateSnapshot:
     in_transit_summary: tuple[tuple[int, int, float, int], ...] = ()
     # Derived (not a SimState array): whole-path worst-case resupply lead time per region [R]
     region_supply_lead_weeks: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    # ETS-M5B-AI-SUPPLY-R1: the parts of the experiment that are on (game.ai.supply_growth); () in every game without it
+    ai_supply: tuple[str, ...] = ()
+    bldg_power_need: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))  # MW a level; filled only for it
     # M4-1 geography (empty without a map): permanent region uid [R], province uid / region [P]
     region_uids: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
     # B2 permanent identifiers (game.core.uids)
@@ -455,6 +458,8 @@ class StateSnapshot:
             bldg_employment_ratio=_ro_copy(state.bldg_employment_ratio),
             in_transit_summary=in_tr_tup,
             region_supply_lead_weeks=_ro_copy(build_region_supply_lead_weeks(state)),
+            ai_supply=tuple(state.m5b_ai_supply["parts"]) if state.m5b_ai_supply else (),
+            bldg_power_need=_ro_copy(state.bldg_power_req_per_lvl) if state.m5b_ai_supply else np.zeros(0, dtype=np.float64),
             country_fiscal_balance_avg=_ro_copy(state.country_fiscal_balance_avg),
             region_uids=_ro_copy(state.region_uid),
             country_uids=_ro_copy(state.country_uid),

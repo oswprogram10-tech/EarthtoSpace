@@ -119,6 +119,7 @@ def load_scenario_into_state(
     m5c_delivery: bool | None = None,
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
+    m5b_ai_supply: str | None = None,
 ) -> SimState:
     """Parse scenario JSON file and populate a contiguous SimState.
 
@@ -613,6 +614,10 @@ def load_scenario_into_state(
     from game.economy.delivery_settlement import maybe_enable as _delivery_maybe_enable
 
     _delivery_maybe_enable(state, m5c_delivery, str(raw.get("scenario_id", "")))
+    # ETS-M5B-AI-SUPPLY-R1: comparison experiment (OFF unless m5b_ai_supply="..." or ETS_M5B_AI_SUPPLY); 2035 only
+    from game.ai.supply_growth import maybe_enable as _supply_maybe_enable
+
+    _supply_maybe_enable(state, m5b_ai_supply, str(raw.get("scenario_id", "")))
     return state
 
 
