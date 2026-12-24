@@ -28,6 +28,7 @@ from game.core.commands import (
 from game.economy import farm_pilot as _farm
 from game.core.buildings import build_reject_text
 from game.core.engine import SimulationCore
+from game import atomic_io
 from game.core import save_kind
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
 from game.core.state_diff import StateDiff, build_state_diff
@@ -83,6 +84,9 @@ class SimWorker(QThread):
     # show the same initial detail as a game started directly as that country
     pilot_player_restored = Signal(int)
     load_failed = Signal(str)
+    # ETS-M5C-POST76 R2: (path, reason) nothing was written because of what is at that name; the window asks for another name.
+    # Not sent once a stop was asked: then the outcome waits in take_final_save_errors()
+    save_refused = Signal(str, str)
     load_explained = Signal(str)  # ETS-M5C-POST76: after load_finished, only if a setting is off or newly on in that game
     # M42-010: the map's static facts (names, markers, capitals) of the game now running, sent after a
     # load and whenever the number of countries changes (independence); emitted before the state diff.
@@ -120,6 +124,10 @@ class SimWorker(QThread):
         self._step_once_budget: int = 0
         self._stop_requested: bool = False
         self._pending_save_paths: list[str] = []  # accepted manual saves, in the order accepted, each written once
+        # ETS-M5C-POST76 R2: accepted saves whose name was free when it was chosen: they may only create that file. Kept until it is
+        # written, so also a retry never replaces a file that somebody else made meanwhile
+        self._new_only: set[str] = set()
+        self._refused_at_close: set[str] = set()
         self._saving: bool = False  # a taken save has not finished yet (written or failed)
         # paths of the batch being written: no week runs while a batch is written, so a request for one of them asks for the very
         # snapshot already being (or just) written and is coalesced; a request after the batch (a week may have run) is a new save
@@ -288,10 +296,14 @@ class SimWorker(QThread):
         with self._core_lock:
             return save_kind.kind_of(self._core)
 
-    def request_save(self, path: str | Path) -> bool:
+    def request_save(self, path: str | Path, new_only: bool | None = None) -> bool:
         """Queue a manual save (written after the step in progress, once, in the order accepted). The same path asked again
         before it is written stays one request; a different path is a second request and is also written. False: the thread
-        is already stopping, so the request is refused openly instead of being dropped silently."""
+        is already stopping, so the request is refused openly instead of being dropped silently.
+
+        ``new_only`` (R2) is what the player saw: True = no such file, it may only be created; False = replacing the file was
+        agreed to; None = as it is at this moment."""
+        free = save_kind.is_absent(path) if new_only is None else bool(new_only)
         with self._control_lock:
             if self._stop_requested:
                 return False
@@ -302,6 +314,9 @@ class SimWorker(QThread):
                 return True
             if p not in self._pending_save_paths:
                 self._pending_save_paths.append(p)
+            elif new_only is None:
+                return True  # the same request again: what was seen the first time stays
+            (self._new_only.add if free else self._new_only.discard)(p)
             return True
 
     def save_outstanding(self) -> bool:
@@ -326,11 +341,19 @@ class SimWorker(QThread):
         with self._control_lock:
             self._stop_requested = True
 
-    def retry_saves(self, paths: list[str]) -> None:
+    def take_refused_saves(self) -> set[str]:
+        """R2: those of the failed final saves that need another name (trying the same name again cannot help)."""
+        with self._control_lock:
+            out, self._refused_at_close = self._refused_at_close, set()
+            return out
+
+    def retry_saves(self, paths: list[str], new_files: tuple[str, ...] = ()) -> None:
         """Retry only the writes that failed at close: the stop stays asked, so the thread (started anew if it ended) takes them and
-        ends again without running a week, an AI step or a load. The game stays exactly as it was when they failed."""
+        ends again without running a week, an AI step or a load. The game stays exactly as it was when they failed.
+        ``new_files`` (R2): names just proposed as free; the others keep what was seen when they were asked for."""
         with self._control_lock:
             self._final_save_errors = []
+            self._new_only.update(new_files)
             for p in paths:
                 if p not in self._pending_save_paths:
                     self._pending_save_paths.append(str(p))
@@ -540,14 +563,18 @@ class SimWorker(QThread):
         return new_pcid
 
     def _write_save(self, save_p: str, p_cid: int) -> None:
+        with self._control_lock:
+            new_only = save_p in self._new_only
+        new_only = new_only or save_kind.is_absent(save_p)  # free when this write began: also then only created
         try:
             with self._core_lock:
                 self._core.set_player_country(p_cid)  # an experimental save records the player by UID
                 kind = save_kind.kind_of(self._core)
-                refusal = save_kind.overwrite_refusal(save_p, kind)  # ETS-M5C-POST76: the window asks first; this is the last word
-                if refusal:
-                    raise SaveLoadError(refusal)
-                out = save_simulation(self._core, save_p)
+                # ETS-M5C-POST76: the window asks first; this is the last word, at the moment the finished file takes its name
+                with atomic_io.placed_by(save_kind.placement(kind, new_only)):
+                    out = save_simulation(self._core, save_p)
+            with self._control_lock:
+                self._new_only.discard(save_p)
             self.save_finished.emit(str(out))
             self.status_message.emit(f"저장 완료: {out.name}{save_kind.saved_text(kind)}")
         except Exception as exc:
@@ -555,10 +582,15 @@ class SimWorker(QThread):
                 # a failed path has no write behind it: it leaves the batch BEFORE anything is announced, so a request for it from
                 # now on (also one made from a slot of the failure signal) is a new save, never "already covered"
                 self._batch_paths.discard(save_p)
-                if self._stop_requested:  # the window is waiting for this outcome (also when the stop came during the write)
+                refused, stopping = isinstance(exc, save_kind.SaveRefused), self._stop_requested
+                if stopping:  # the window is waiting for this outcome (also when the stop came during the write)
                     self._final_save_errors.append((save_p, f"{exc}"))
+                    if refused:
+                        self._refused_at_close.add(save_p)
             log.error("저장 실패(기존 파일은 그대로): %s", exc)
             self.status_message.emit(f"저장 실패: {exc}")
+            if refused and not stopping:
+                self.save_refused.emit(save_p, str(exc))
 
     def run(self) -> None:
         # Emit immediate initial state so HUD populates on startup

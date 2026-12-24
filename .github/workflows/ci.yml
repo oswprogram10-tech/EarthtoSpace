@@ -111,7 +111,7 @@ jobs:
             tests/test_m5c_delivery_settlement_ui.py \
             tests/test_m5c_delivery_press.py tests/test_m5c_delivery_native_input.py \
             tests/test_endgame_settlement_ui.py \
-            tests/test_m5c_save_reentry.py
+            tests/test_m5c_save_reentry.py tests/test_m5c_save_name_safety.py
 
       - name: Upload UI test report
         if: always()
@@ -163,7 +163,7 @@ jobs:
         run: pytest -v -rA tests/test_m5c_delivery_settlement.py tests/test_m5c_delivery_records.py tests/test_m5c_delivery_settlement_ui.py tests/test_m5c_delivery_press.py tests/test_m5c_delivery_native_input.py
 
       - name: Normal, D04, 2100 and nested saves - way back, explained refusals, no other kind written over (Windows)
-        run: pytest -v -rA tests/test_m5c_save_reentry.py
+        run: pytest -v -rA tests/test_m5c_save_reentry.py tests/test_m5c_save_name_safety.py tests/test_installer_user_data.py
 
       - name: Engine 1.0 first opening, cancel and game end during the file check (synthetic files, Windows)
         run: pytest -v tests/test_engine1_cold_open.py

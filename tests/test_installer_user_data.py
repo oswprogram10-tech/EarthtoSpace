@@ -237,7 +237,7 @@ def test_dialogs_start_in_the_user_saves_folder_and_pass_the_chosen_path_through
     monkeypatch.setattr(mw.QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: seen.update(save=a[2]) or (str(chosen), "")))
     monkeypatch.setattr(mw.QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: seen.update(load=a[2]) or (str(chosen), "")))
     calls = []
-    monkeypatch.setattr(win.worker, "request_save", lambda p: calls.append(("save", p)))
+    monkeypatch.setattr(win.worker, "request_save", lambda p, **k: calls.append(("save", p)))
     monkeypatch.setattr(win.worker, "request_load", lambda p: calls.append(("load", p)))
     win._on_save_clicked()
     win._on_load_clicked()

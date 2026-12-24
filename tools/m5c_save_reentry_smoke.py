@@ -80,7 +80,7 @@ def main() -> int:
     QFileDialog.getSaveFileName = staticmethod(choose)
     QFileDialog.getOpenFileName = staticmethod(choose)
     app = QApplication.instance() or QApplication(sys.argv)
-    state = {"gen": None, "deadline": 0.0, "pred": None, "answer": "OK"}
+    state = {"gen": None, "deadline": 0.0, "pred": None, "answer": "OK", "rival": None}
 
     def check(name, ok, detail="") -> None:
         rep["checks"].append({"check": name, "ok": bool(ok), "detail": detail})
@@ -97,6 +97,12 @@ def main() -> int:
         if isinstance(box, QMessageBox) and box.isVisible():
             rep["messages"].append([box.windowTitle(), box.text()])
             box.grab().save(str(a.out / f"{a.era}_{a.set}_box{len(rep['messages'])}.png"))
+            if state["rival"] is not None:  # R2: another program saves under the offered name while the box is open
+                name = folder / box.text().split("새 파일: ")[1].strip()
+                name.write_bytes(files["both"].read_bytes())
+                state["rival"].append(name)
+                taken, state["rival"] = state["rival"], None
+                rep["taken"] = [str(x) for x in taken]
             click(next((b for b in box.buttons() if b.text() == state["answer"]), box.buttons()[0]))
         QTimer.singleShot(60, modal_step)
 
@@ -242,6 +248,33 @@ def main() -> int:
         new = next(p for p in folder.iterdir() if p not in (own, *files.values()))
         check("새 파일로 저장: 옛 파일 그대로, 새 파일 하나", sha(files["off"]) == hashes["off"] and "저장 완료" in said[-1]
               and len(list(folder.iterdir())) == 7, new.name)
+        # ------------------------------------------------ R2: the offered name is taken while the box is open; an unreadable file
+        state["rival"], n, before = [], len(rep["messages"]), set(folder.iterdir())
+        yield ask("저장", files["off"])
+        yield lambda: any(s.startswith("저장 완료") for s in said)
+        rival = Path(rep["taken"][0])
+        second = [p for p in folder.iterdir() if p not in before | {rival}]
+        check("물음이 떠 있는 동안 다른 저장이 그 이름을 씀: 그 파일 그대로, 다시 물은 뒤 다른 새 파일", sha(rival) == hashes["both"]
+              and sha(files["off"]) == hashes["off"] and len(second) == 1 and len(rep["messages"]) == n + 2
+              and "방금 다른 곳에서" in rep["messages"][-1][1], [rival.name, [p.name for p in second]])
+        from game.core import save_kind
+
+        real, n = Path.read_bytes, len(rep["messages"])
+
+        def locked(self):
+            if self == files["d04"]:
+                raise PermissionError(13, "Permission denied")
+            return real(self)
+
+        state["answer"], Path.read_bytes = "취소", locked
+        try:
+            pick["path"] = files["d04"]
+            click(buttons["저장"])
+            yield lambda: len(rep["messages"]) == n + 1
+        finally:
+            Path.read_bytes = real
+        check("읽을 수 없는 파일 위에 저장: 이유를 말하고 쓰지 않음", "지금 읽을 수 없어" in rep["messages"][-1][1]
+              and sha(files["d04"]) == hashes["d04"] and save_kind.look(files["d04"]).state == save_kind.SAVE)
         state["answer"] = "OK"
         yield ask("불러오기", own)
         check("원래 D04 계약 저장으로 돌아옴: 해시·계약·지급·결산 기록·조작국 같음", opened() and w._load_note is None and (

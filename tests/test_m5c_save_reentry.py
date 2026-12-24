@@ -269,7 +269,8 @@ def test_a_write_that_fails_leaves_no_new_and_no_changed_file(app, saves, monkey
     def broken(*_a):
         raise OSError("disk")
 
-    monkeypatch.setattr(A.os, "replace", broken)
+    for step in ("replace", "link", "rename"):  # R2: an existing file is replaced, a new one is linked (Windows: renamed)
+        monkeypatch.setattr(A.os, step, broken)
     for q in (p, tmp_path / "new.sgs"):
         w._write_save(str(q), 0)
         assert w.said[-1] == "저장 실패: disk"
