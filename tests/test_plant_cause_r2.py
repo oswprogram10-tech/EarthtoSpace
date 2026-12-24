@@ -39,13 +39,20 @@ BOTH = "창고 재고도 이번 주 구매용으로 잡아 둔 돈도 모자람"
 NEUTRAL = "기록만으로 알 수 없음"
 
 
+# AI weeks run before the tests' own week (seed 1000), with and without the power rules: a week in which Arcadia's fuel price
+# has just moved, so that money, store and price can each be the short one. The review found it after 197 weeks; the even
+# staffing of growing colonies (test_bennu_long_staffing.py) moved the prices, so it is looked up again here. The names W197,
+# W198 and W199 below stay the review's: this week, the next and the one after.
+START_WEEK = {True: 189, False: 163}
+
+
 @pytest.fixture(scope="module", params=[True, False], ids=["power_rules_on", "power_rules_off"])
 def w197(request):
-    """The review's own run: 197 AI weeks. Tests work on copies."""
+    """The review's own situation after START_WEEK AI weeks. Tests work on copies."""
     core = _core(request.param, seed=1000)
-    for _ in range(197):
+    for _ in range(START_WEEK[request.param]):
         _week(core)
-    assert int(core.state.current_week) == 197
+    assert int(core.state.current_week) == START_WEEK[request.param]
     return request.param, core
 
 
@@ -85,11 +92,11 @@ def test_p1_money_ran_out_beside_a_store_that_was_never_short(w197):
     k = _slot(st, b)
     order, got, left = float(st.bldg_submitted_in_qty[b, k]), float(st.bldg_alloc_in_qty[b, k]), float(st.region_stockpile[r, SP])
     assert order == pytest.approx(4.5) and got + left == pytest.approx(5.0) and got < order
-    if on:  # the review's figures
+    if on:  # the review's order and money, at this run's price
         price = float(st.market_current_price[int(st.region_market_id[r]), FUEL])
-        assert (got, left, price) == pytest.approx((1.405640, 3.594360, 1153.159366), abs=1e-5)
+        assert (got, left, price) == pytest.approx((1.373667, 3.626333, 1179.999916), abs=1e-5)
         assert left < order  # what fooled R1: the store after the plant took its share
-        assert "주문 4.5 중 1.406 받음" in _line(st, r, b) and "주말 비축 3.594" in _line(st, r, b)
+        assert "주문 4.5 중 1.374 받음" in _line(st, r, b) and "주말 비축 3.626" in _line(st, r, b)
     line = _line(st, r, b)
     assert pc.why_short(st, r, b, k) == pc.CASH
     assert CASH in line and STORE not in line and "주말 시설 현금" in line and "다음 주 발전이 줄어듦" in line
@@ -139,12 +146,14 @@ def test_p2_the_dark_week_keeps_its_reason_after_the_next_order_succeeded(w197):
     assert float(el[0]) == pytest.approx(360.0) and float(st.bldg_submitted_in_qty[b].sum()) == 0.0
     lines = pc.base_lines(st, r)
     assert len(lines) == 1 and "살 돈이 없어 주문하지 못함" in lines[0] and "다음 주 발전이 줄어듦" in lines[0]
-    assert "주말 시설 현금 $5,329(구매할 때의 돈과 다름)" in lines[0]  # not the $1 it had when it ordered
+    week_end = float(st.bldg_cash_reserve[b])
+    assert week_end > 1000.0  # not the $1 it had when it ordered
+    assert f"주말 시설 현금 ${week_end:,.0f}(구매할 때의 돈과 다름)" in lines[0]
     _week(core)  # W199: dark
     el = st.region_local_goods[r, LOCAL_ELECTRICITY]
-    assert float(el[0]) == 0.0 and float(el[1]) == pytest.approx(190.0)
+    assert float(el[0]) == 0.0 and float(el[1]) == pytest.approx(165.0)
     lines = pc.base_lines(st, r)
-    assert lines and lines[0].startswith("이번 주 발전 0, 수요 190에 모자람 — 지난주 투입이 0%였기 때문")
+    assert lines and lines[0].startswith("이번 주 발전 0, 수요 165에 모자람 — 지난주 투입이 0%였기 때문")
     if on:  # this week's order came in full: R1 said nothing here
         assert float(st.bldg_min_input_ratio[b]) >= pc.FULL and len(lines) == 1
         assert "이번 주에는 주문대로 받아 다음 주 발전에 쓰임" in lines[0]

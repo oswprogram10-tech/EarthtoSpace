@@ -365,18 +365,20 @@ def test_a_price_jump_alone_does_not_starve_arcadia(tab):
     core = _core(seed=1000)
     st = core.state
     r = af.base_region(st)
-    m, jump = int(st.region_market_id[r]), False
-    for w in range(200):
+    m, jumps, after_jump = int(st.region_market_id[r]), 0, False
+    for _w in range(200):  # every price jump in these weeks, whichever week it falls in, and the week after it
         old = float(st.market_current_price[m, FUEL])
         _week(core)
-        if w in (197, 198) and float(st.market_current_price[m, FUEL]) > 3 * old:
+        jump = float(st.market_current_price[m, FUEL]) > 3 * old
+        if jump:
             v = af.flow_view(core)
             assert next(g for g in v.goods if g.good_id == FUEL).stock > 800
             assert v.facilities[0].input_ratio == pytest.approx(1.0)
-            jump = True
-        if w in (198, 199):
+            jumps += 1
+        if jump or after_jump:
             assert af.flow_view(core).row.systems[0][2] == 0.0 and st.region_local_goods[r, LOCAL_ELECTRICITY, 3] == 0.0
-    assert jump
+        after_jump = jump
+    assert jumps
 
 
 def test_a_real_fuel_shortage_is_named_and_the_power_gap_follows(tab):

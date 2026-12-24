@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from test_m5b_arcadia_ui import game_font  # noqa: E402,F401
 from test_m5b_power_rules import _core, _reactor, _week  # noqa: E402
+from test_plant_cause_r2 import START_WEEK  # noqa: E402
 
 from game.core import plant_cause as pc  # noqa: E402
 from game.core.constants import GOOD_ID_BY_CODE, LOCAL_ELECTRICITY, STOCKPILE_OFFSET, TIER_RADIATOR  # noqa: E402
@@ -109,9 +110,9 @@ CURRENTS = {
 
 @pytest.fixture(scope="module", params=[True, False], ids=["power_rules_on", "power_rules_off"])
 def last_weeks(request):
-    """W198 finished in seven ways, each with the input ratio it really recorded."""
+    """W198 (the week after START_WEEK) finished in seven ways, each with the input ratio it really recorded."""
     core = _core(request.param, seed=1000)
-    for _ in range(197):
+    for _ in range(START_WEEK[request.param]):
         _week(core)
     base, out = Site(core), {}
     for name, change in PRIORS.items():
@@ -139,9 +140,9 @@ def _shown_past(line: str) -> float | None:
 
 def test_the_seven_last_weeks_are_what_they_say(last_weeks):
     rules = bool(last_weeks["full"][0].st.m5b_power)
-    # rules off: the store holds 96 %, but the money set aside at the earlier price only buys 72.7 %
+    # rules off: the store holds 96 %, but the money set aside at the earlier price only buys 80.3 %
     assert {k: round(v, 3) for k, (_s, v) in last_weeks.items()} == {
-        "full": 1.0, "35 %": 0.35, "50 %": 0.5, "96 %": 0.96 if rules else 0.727, "nothing in store": 0.0, "no money": 0.0,
+        "full": 1.0, "35 %": 0.35, "50 %": 0.5, "96 %": 0.96 if rules else 0.803, "nothing in store": 0.0, "no money": 0.0,
         "radiators unstaffed": 1.0}
 
 

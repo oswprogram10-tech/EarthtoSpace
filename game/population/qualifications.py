@@ -206,25 +206,42 @@ def stage8_qualifications_and_hiring_kernel(
             take = min(min(idle, tot_vac), room)
             room -= take
             left = take
-            for pass_i in range(2):
+            for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                b = reg_bldg_idx[_ix]
+                if bldg_region_id[b] != r or bldg_level[b] <= 0 or bldg_is_bankrupt[b] != 0 or float(bldg_throttle[b]) <= 1e-6:
+                    continue
+                v = bldg_job_slots[b, prof] - bldg_employed_by_prof[b, prof]
+                if v <= 0:
+                    continue
+                h = min((take * v) // tot_vac, min(v, left))
+                if h > 0:
+                    bldg_employed_by_prof[b, prof] += h
+                    left -= h
+                    any_hire = True
+            # Whoever the rounding left over goes, one at a time, where the largest share of this profession's jobs
+            # is open (ties: lowest building index). A colony grows by about one person at a time, so the proportional
+            # share above rounds to 0 for everybody; handing the rest out in index order gave every new engineer to
+            # the first building. Bennu's reactor was staffed to 52% while its radiators stayed at 24%, ran too hot
+            # from week ~850, and its oxygen ran out at week 1,085.
+            while left > 0:
+                best = -1
+                best_v = 0
+                best_s = 1
                 for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
                     b = reg_bldg_idx[_ix]
-                    if left <= 0:
-                        break
                     if bldg_region_id[b] != r or bldg_level[b] <= 0 or bldg_is_bankrupt[b] != 0 or float(bldg_throttle[b]) <= 1e-6:
                         continue
-                    v = bldg_job_slots[b, prof] - bldg_employed_by_prof[b, prof]
-                    if v <= 0:
-                        continue
-                    if pass_i == 0:
-                        h = (take * v) // tot_vac
-                    else:
-                        h = 1
-                    h = min(h, min(v, left))
-                    if h > 0:
-                        bldg_employed_by_prof[b, prof] += h
-                        left -= h
-                        any_hire = True
+                    s = int(bldg_job_slots[b, prof])
+                    v = s - int(bldg_employed_by_prof[b, prof])
+                    if v > 0 and (best < 0 or v * best_s > best_v * s):  # v / s > best_v / best_s, in integers
+                        best = b
+                        best_v = v
+                        best_s = s
+                if best < 0:
+                    break
+                bldg_employed_by_prof[best, prof] += 1
+                left -= 1
+                any_hire = True
             room += left
         if any_hire:
             for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order

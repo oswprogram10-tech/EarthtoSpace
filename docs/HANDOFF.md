@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-B 베누 장기 고용 배분 R1(2026-12-24, 별도 후보, PR·병합 없음, **사용자 결정 대기**): **ETS-BENNU-LONG-STAFFING-R1 — 2035 AI 끔에서 베누 산소·물이 1,085주에 바닥나고 인구가 2,300 → 1,796명으로 줄던 것을 고침**(브랜치 `claude/sweet-volta-k13xlq`, main `7f7f2ba` 위, 보고서 `docs/bennu_long_staffing_r1_report.md`). 원인: 비율로 나누고 남은 기술자를 건물 번호 순서로 줘서 100주 이후 전부 원자로로 감 → 방열판 인원 부족 → 생명유지 83%. 수정: `qualifications.py`에서 그 직업 자리가 가장 많이 빈 시설에 1명씩. AI 켬·끔, 시드 42·777·1000, 1,300주까지 베누 감소 0.4% 이하(전 최대 25.4%). **남음: ① 이 수정만 넣으면 AI 끔 베누가 1,515주에 시설 현금 고갈로 소멸(main 1,869주보다 빠름) — 임금·배당 규칙을 정해야 함(보고서 5절 가·나·다, 추천 가), ② 세레스·프시케의 물얼음 고갈(main에도 있음), ③ 2035·M1 기준 해시가 바뀌어 PR의 해시 불변 검사는 실패함(공식 값 무변경, 후보 3건 기록, 2건은 Windows 측정 필요), ④ Windows·EXE 미검증.**
+
 M5-D Engine 1.0 자전 표시 다시 열기 수정(2026-12-24, 별도 기술 브랜치 `m5d/engine1-spin-reopen-init-fix`, main `ea4b917` 위, P1과 독립): **"자전 표시"를 켠 채 탐색을 닫고 다시 열면 새 페이지가 버튼 켬 상태를 되살리는 순간 `_set_spin`이 아직 없는 `self.gl`을 불러 `widget.py:372 AttributeError`가 나던 것(#76부터)을 고침: 버튼 초기 켬 상태를 신호 연결 전에 넣음(`widget.py`만)**. main에서 새 시험 4 실패→5 통과, 실제 GL(xvfb) 다시 열기 슬롯 예외 2→0, 빠른 전체 6,887 통과·0 실패. 기본 꺼짐·권리·자전 수치·저장 무변경. Windows WGL·EXE **미검증**. 보고서 `docs/m5d_engine1_spin_reopen_fix_report.md`.
 
 M5-B 전력 시험 저장 다시 열기 R1(2026-12-24, 별도 후보): **ETS-M5B-POWER-SAVE-REOPEN-R1 — 전력 규칙 시험으로 시작한 창에서 일반 저장을 연 뒤 자기 시험 저장을 다시 열지 못하던 것과, 시험 게임이 일반 저장을 덮어쓰던 것을 고침**(브랜치 `m5b/experiment-save-reopen-r1`, main #78 `ea4b917` 위, PR·병합 없음, 보고서 `docs/m5b_experiment_save_reopen_r1_report.md`). 저장 형식·규칙·기본 꺼짐은 그대로. 다른 시험 설정은 전과 같음. Windows 실제 화면 미검증.

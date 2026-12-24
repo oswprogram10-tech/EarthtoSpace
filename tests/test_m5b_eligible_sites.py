@@ -519,27 +519,45 @@ def _existing_envelope_saves(tmp_path) -> dict:
     return got
 
 
+def _old_hiring(monkeypatch) -> None:
+    """Put main 7f7f2ba's hiring kernel back: the leftover of the proportional share goes to the first building in index order."""
+    import game.population.qualifications as Q
+    from tests.old_hiring_7f7f2ba import stage8_qualifications_and_hiring_kernel as old
+
+    monkeypatch.setattr(Q, "stage8_qualifications_and_hiring_kernel", old)
+
+
 def test_the_existing_save_envelopes_are_what_main_5f31c86_wrote_when_the_leo_ice_rule_is_off(tmp_path, monkeypatch):
-    """The OLD basis (kept, never overwritten): 5201 / 5202 / 5203 / 5204 at W0 and W3 as main 5f31c86 (PR #44) wrote them. The
-    newest main adds one approved rule since (PR #48, the LEO ice split for the uncrewed Shackleton start); with only that rule
-    switched off every one of the ten saves is byte for byte the old one."""
+    """The OLD basis (kept, never overwritten): 5201 / 5202 / 5203 / 5204 at W0 and W3 as main 5f31c86 (PR #44) wrote them. Two
+    rules were added since: PR #48, the LEO ice split for the uncrewed Shackleton start, and the even hiring of the last few
+    people (docs/bennu_long_staffing_r1_report.md). With only those two put back every one of the ten saves is byte for byte
+    the old one."""
     from tests.m5b_pinned_saves import PINNED_5F31C86
 
     monkeypatch.setattr(S, "shares_exports_by_volume", lambda state: False, raising=False)
+    _old_hiring(monkeypatch)
     assert _existing_envelope_saves(tmp_path) == PINNED_5F31C86
 
 
-def test_the_existing_save_envelopes_on_the_latest_main_differ_only_by_the_approved_leo_ice_rule(tmp_path):
-    """The NEW basis (main 1edbbd3, PR #48): ten saves. Exactly the two uncrewed Shackleton W3 entries differ from the old basis
-    (that is the approved rule at work); the eight others, W0 of everything and every Arcadia/power-only save, do not."""
+def test_the_existing_save_envelopes_on_main_1edbbd3_differ_only_by_the_approved_leo_ice_rule(tmp_path, monkeypatch):
+    """The basis of main 1edbbd3 (PR #48), with only the hiring kernel put back. Exactly the two uncrewed Shackleton W3 entries
+    differ from the older basis (that is the approved rule at work); the eight others do not."""
     from tests.m5b_pinned_saves import PINNED_1EDBBD3, PINNED_5F31C86
 
+    _old_hiring(monkeypatch)
     got = _existing_envelope_saves(tmp_path)
-    if not hasattr(S, "shares_exports_by_volume"):  # a code line from before PR #48: the old basis is the only one
-        assert got == PINNED_5F31C86
-        return
     assert got == PINNED_1EDBBD3
     assert {k for k in got if got[k] != PINNED_5F31C86[k]} == {"5201_shackleton_W3", "5204_shackleton_power_W3"}
+
+
+def test_the_existing_save_envelopes_now_differ_only_by_the_even_hiring(tmp_path):
+    """The NEW basis: ten saves as the game writes them now. The W0 saves (nobody hired yet) are the old bytes; every W3 save
+    differs, because the first hires of a run already go to the emptiest building instead of the first one."""
+    from tests.m5b_pinned_saves import PINNED_1EDBBD3, PINNED_EVEN_HIRING
+
+    got = _existing_envelope_saves(tmp_path)
+    assert got == PINNED_EVEN_HIRING
+    assert {k for k in got if got[k] != PINNED_1EDBBD3[k]} == {k for k in got if k.endswith("_W3")}
 
 
 # ------------------------------------------------------------------------------------------------ the combined test (5204) stays as it was

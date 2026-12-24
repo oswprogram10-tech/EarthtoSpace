@@ -84,6 +84,9 @@ def test_cash_for_part_of_the_order_only():
 def test_an_empty_store_with_plenty_of_cash():
     core, st, r, reactor = _bennu()
     b = _ice_plant(st, r)
+    # Bennu's own drill rests: what it digs this week would be in the store at the week's end, and the record could no
+    # longer tell that the store was empty when the plant bought.
+    st.bldg_throttle[(st.bldg_region_id == r) & (st.bldg_out_good_ids == ICE).any(axis=1)] = 0.0
     st.region_stockpile[r, ICE - STOCKPILE_OFFSET] = 0.0
     core.step_week()
     line = _line(st, r, b)

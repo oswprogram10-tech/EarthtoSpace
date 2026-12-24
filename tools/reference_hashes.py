@@ -53,12 +53,18 @@ CASES: list[tuple[str, int, int, bool, str]] = [
 #   M42-006: commands of one week are applied in a country-code order, not the array index (AI-on only).
 #   M42-012: 1957/2035 POP building owners resolved by pop_id; the old row numbers paid dividends to
 #            the wrong pops (another country's, or none when past the end of the pop list).
+#   BENNU-R1: the people left over by the proportional hiring share go to the building with the largest open share
+#            of its jobs, not the first in index order (docs/bennu_long_staffing_r1_report.md). Recorded on Linux and
+#            only where the code before it still gave the recorded value there: case 0 (was a0cffb8e300e), 3 (was the
+#            official value) and 5 (was 50439d53a1f5). Cases 1 and 4 change too, but Linux did not reproduce their
+#            values before the change either: they still show the pre-BENNU-R1 prefix and need a Windows run.
 CANDIDATES: dict[int, tuple[str, str]] = {
-    0: ("a0cffb8e300e", "M42-006 + M42-012"),
+    0: ("f62df0d5d670", "M42-006 + M42-012 + BENNU-R1"),
     1: ("953a3286fa8b", "M42-012"),
     2: ("69da1b5f41da", "M42-006 + M42-012"),
+    3: ("52f76cfdfe15", "BENNU-R1"),
     4: ("2a175310145f", "M42-006 + M42-012"),
-    5: ("50439d53a1f5", "M42-012"),
+    5: ("526795b02be0", "M42-012 + BENNU-R1"),
     6: ("5d3ea3d7a333", "M42-006 + M42-012"),
 }
 

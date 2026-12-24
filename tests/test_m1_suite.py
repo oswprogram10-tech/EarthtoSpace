@@ -283,7 +283,10 @@ def test_determinism_and_benchmark(benchmark):
 def test_m1_construction_queue_with_ai_260_weeks_is_the_recorded_one():
     """M1 with the AI on, seed 42: the values are main 5f31c86's. From week 131 on a mine (#34) waits for propellants that
     another region makes; the projects behind it wait too, and nothing may give them its capacity. Repairs of old 1836
-    queues must not reach here (integration R1 did: #33 went on to 90.79 points and 140 building levels)."""
+    queues must not reach here (integration R1 did: #33 went on to 90.79 points and 140 building levels).
+
+    The even staffing of growing colonies (test_bennu_long_staffing.py) moved two of them, region 1's people (378 -> 371)
+    and the treasury (155184623.703778 -> 155191419.940256); the queue and the building levels are still 5f31c86's."""
     from game.ai import evaluate_all_ai_countries
 
     core = SimulationCore.load_scenario(SCENARIO_PATH, seed=42)
@@ -303,5 +306,5 @@ def test_m1_construction_queue_with_ai_260_weeks_is_the_recorded_one():
             assert points() == {34: 0.0, 30: 259.99999, 31: 359.93208, 32: 284.1498, 33: 28.86555}
     assert points() == {34: 0.0, 30: 259.99999, 31: 359.93208, 32: 284.1498, 33: 28.86555, 35: 0.0, 36: 0.0}
     assert int(st.bldg_level.sum()) == 107
-    assert [int(st.pop_size[st.pop_region_id == r].sum()) for r in range(3)] == [5357982, 378, 2147]
-    assert abs(float(st.country_treasury[0]) - 155184623.703778) < 1.0
+    assert [int(st.pop_size[st.pop_region_id == r].sum()) for r in range(3)] == [5357982, 371, 2147]
+    assert abs(float(st.country_treasury[0]) - 155191419.940256) < 1.0
