@@ -519,7 +519,28 @@ def _existing_envelope_saves(tmp_path) -> dict:
     return got
 
 
-def test_the_existing_save_envelopes_are_what_main_5f31c86_wrote_when_the_leo_ice_rule_is_off(tmp_path, monkeypatch):
+@pytest.fixture
+def table_of_1024_rows(monkeypatch):
+    """The 2035 scenario as it was before its table of cargo in flight grew to 4,096 rows: only the size, no rule."""
+    from game.core.state import SimState
+
+    real = SimState.allocate
+
+    def allocate(*a, **k):
+        if k.get("max_escrows") == 4096:
+            k["max_escrows"] = 1024
+        return real(*a, **k)
+
+    monkeypatch.setattr(SimState, "allocate", staticmethod(allocate))
+
+
+def test_the_existing_save_envelopes_with_the_table_of_4096_rows(tmp_path):
+    from tests.m5b_pinned_saves import PINNED_4096_ROWS
+
+    assert _existing_envelope_saves(tmp_path) == PINNED_4096_ROWS
+
+
+def test_the_existing_save_envelopes_are_what_main_5f31c86_wrote_when_the_leo_ice_rule_is_off(tmp_path, monkeypatch, table_of_1024_rows):
     """The OLD basis (kept, never overwritten): 5201 / 5202 / 5203 / 5204 at W0 and W3 as main 5f31c86 (PR #44) wrote them. The
     newest main adds one approved rule since (PR #48, the LEO ice split for the uncrewed Shackleton start); with only that rule
     switched off every one of the ten saves is byte for byte the old one."""
@@ -529,7 +550,7 @@ def test_the_existing_save_envelopes_are_what_main_5f31c86_wrote_when_the_leo_ic
     assert _existing_envelope_saves(tmp_path) == PINNED_5F31C86
 
 
-def test_the_existing_save_envelopes_on_the_latest_main_differ_only_by_the_approved_leo_ice_rule(tmp_path):
+def test_the_existing_save_envelopes_on_the_latest_main_differ_only_by_the_approved_leo_ice_rule(tmp_path, table_of_1024_rows):
     """The NEW basis (main 1edbbd3, PR #48): ten saves. Exactly the two uncrewed Shackleton W3 entries differ from the old basis
     (that is the approved rule at work); the eight others, W0 of everything and every Arcadia/power-only save, do not."""
     from tests.m5b_pinned_saves import PINNED_1EDBBD3, PINNED_5F31C86

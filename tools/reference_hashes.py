@@ -55,12 +55,13 @@ CASES: list[tuple[str, int, int, bool, str]] = [
 #            the wrong pops (another country's, or none when past the end of the pop list).
 #   CARGO-A: 2035 trade routes count the cargo already in flight (docs/cargo_table_full_r1_report.md, 7). Before it:
 #            case 0 a0cffb8e300e, case 5 50439d53a1f5. Cases 1, 4 and 6 matched no recorded prefix before it either.
+#   CARGO-C: the 2035 table of cargo in flight has 4,096 rows (same report). With CARGO-A alone: 4036df787b00, ae0d92241035.
 CANDIDATES: dict[int, tuple[str, str]] = {
-    0: ("4036df787b00", "M42-006 + M42-012 + CARGO-A"),
+    0: ("a0cebbba609a", "M42-006 + M42-012 + CARGO-A + CARGO-C"),
     1: ("953a3286fa8b", "M42-012"),
     2: ("69da1b5f41da", "M42-006 + M42-012"),
     4: ("2a175310145f", "M42-006 + M42-012"),
-    5: ("ae0d92241035", "M42-012 + CARGO-A"),
+    5: ("51766e4cc4d1", "M42-012 + CARGO-A + CARGO-C"),
     6: ("5d3ea3d7a333", "M42-006 + M42-012"),
 }
 
