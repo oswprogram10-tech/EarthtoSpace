@@ -1,0 +1,18 @@
+scenario_1836_1000_ai    400 = base = main reopen diffs 0
+scenario_1836_1000_noai  400 = base = main reopen diffs 0
+scenario_1836_42_ai      400 = base = main reopen diffs 0
+scenario_1836_42_noai    400 = base = main reopen diffs 0
+scenario_1836_777_ai     400 = base = main reopen diffs 0
+scenario_1836_777_noai   400 = base = main reopen diffs 0
+scenario_1957_1000_ai    400 = base = main reopen diffs 0
+scenario_1957_1000_noai  400 = base differs from main #75 from week 79 reopen diffs 0
+scenario_1957_42_ai      400 = base = main reopen diffs 0
+scenario_1957_42_noai    400 = base differs from main #75 from week 79 reopen diffs 0
+scenario_1957_777_ai     400 = base = main reopen diffs 0
+scenario_1957_777_noai   400 = base differs from main #75 from week 79 reopen diffs 0
+scenario_2035_1000_ai    400 = base differs from main #75 from week 0 reopen diffs 0
+scenario_2035_1000_noai  400 = base differs from main #75 from week 0 reopen diffs 0
+scenario_2035_42_ai      400 = base differs from main #75 from week 0 reopen diffs 0
+scenario_2035_42_noai    400 = base differs from main #75 from week 0 reopen diffs 0
+scenario_2035_777_ai     400 = base differs from main #75 from week 0 reopen diffs 0
+scenario_2035_777_noai   400 = base differs from main #75 from week 0 reopen diffs 0

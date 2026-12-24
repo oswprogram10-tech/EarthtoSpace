@@ -1,0 +1,107 @@
+                                            0         I5          I          G        I+G
+runs (different games)                  4 (4)      4 (4)      4 (4)      4 (4)      4 (4)
+three_all (sum/runs)                     12/4       16/4       12/4       13/4       14/4
+three_below40 (sum/runs)                  9/4       13/4       10/4        8/4       13/4
+three_exact0 (sum/runs)                   9/4       13/4       10/4        8/4       13/4
+three_other (sum/runs)                    3/3        3/2        2/2        5/3        1/1
+orbit (sum/runs)                          7/4        6/3        7/3       11/4        8/4
+moon (sum/runs)                           1/1        0/0        0/0        1/1        1/1
+bennu (sum/runs)                          4/4        4/4        4/4        5/4        4/4
+collapse_mars_arcadia (sum/runs)          3/3        4/4        3/3        3/2        5/4
+collapse_asteroid_ceres (sum/runs)        5/4        4/4        2/2        6/4        4/4
+collapse_asteroid_psyche (sum/runs)        4/4        8/4        7/4        4/3        5/4
+mars_arcadia_weeks_below40               1126       1231       1150      16.25      77.25
+mars_arcadia_weeks_exact0                1116       1221       1150         16      74.25
+mars_arcadia_short_weeks                733.5        691       1597       1966       1486
+mars_arcadia_short_times                387.2      335.5      690.5       1003      620.5
+mars_arcadia_short_longest               43.5      44.75      60.75       43.5      98.75
+mars_arcadia_ice_mean                    4541       4126       4768       5174       4918
+mars_arcadia_people_end                  3634          0       2250       5100          0
+mars_arcadia_wages                     12,972     12,489       1354       6691       5633
+mars_arcadia_drone_floor_weeks              0          0          0          0          0
+asteroid_ceres_weeks_below40               35         32       2249       1184      45.25
+asteroid_ceres_weeks_exact0             31.25      31.25       2216       1180       22.5
+asteroid_ceres_short_weeks              263.5      144.8      453.2      381.2      93.25
+asteroid_ceres_short_times              162.5      79.75        148        222      33.75
+asteroid_ceres_short_longest            24.75      28.25      116.5         25       40.5
+asteroid_ceres_ice_mean                  1716       1764       1592       1693       2010
+asteroid_ceres_people_end               93.25          0       4862      136.2      607.5
+asteroid_ceres_wages                     2212      760.8       1720       9349       8464
+asteroid_ceres_drone_floor_weeks        975.2      684.5      110.8      786.8        274
+asteroid_psyche_weeks_below40           34.25       2106       1107         21         53
+asteroid_psyche_weeks_exact0            31.75       2101       1102      19.75         49
+asteroid_psyche_short_weeks               167      356.5      137.2      350.5      138.5
+asteroid_psyche_short_times             106.8      217.8      72.75      246.2      66.25
+asteroid_psyche_short_longest           25.25       22.5       21.5         19       31.5
+asteroid_psyche_ice_mean                 1393       1099       1295       1572       1538
+asteroid_psyche_people_end                  0          0        231       1716        270
+asteroid_psyche_wages                    2847       7023       9267       5824       4905
+asteroid_psyche_drone_floor_weeks       941.2      317.5      288.8      620.8      170.2
+ice_arrived                         1,027,916    678,889    654,475  1,149,637    530,326
+ice_stored                            575,188    393,858    590,577    686,276    492,960
+ice_wasted                            452,728    285,032     63,898    463,361     37,367
+ice_paid                           47,907,620 31,734,104 32,384,352 52,909,849 25,727,640
+ice_paid_for_wasted                20,900,548 13,586,149  3,331,283 20,466,590  1,790,705
+all_arrived                         2,094,254  1,517,499  1,236,382  2,307,556  1,005,488
+all_wasted                          1,098,130    746,748    119,128  1,190,363     66,237
+all_paid                          197,927,092156,712,809153,927,287222,613,745118,515,678
+all_paid_for_wasted                95,013,973 71,315,990 10,741,526106,995,599  5,064,370
+settled_loads                         296,024    256,982    259,047    262,136    212,502
+settled_money                     5,435,804,2823,613,113,6183,594,968,6874,364,487,7541,716,321,172
+lost_loads (sum/runs)                     0/0        0/0        0/0        0/0        0/0
+escrow_money_end                   20,360,225    414,008  1,059,857  8,752,486    456,617
+in_flight_end                            1006       58.5       85.5      727.8       57.5
+rows_peak                                1472      666.5      376.5       1168        345
+three_ice_in_flight_end                 484.7      140.4       2610       1702      436.1
+LEO-Mars_loads                         23,841     20,918     15,163     27,878     14,403
+LEO-Mars_carried                    2,211,153  1,629,418  1,382,627  2,556,263  1,133,241
+LEO-Mars_fill                          0.5069     0.3735      0.317      0.586     0.2598
+LEO-Mars_full_weeks                    0.4232     0.3012     0.2195     0.4763     0.1734
+LEO-Mars_queue_mean                      7870       4989       5232       7689       4351
+Mars-Ceres_loads                       12,924     12,392       8657     14,806       8164
+Mars-Ceres_carried                  1,191,932    747,783    655,764  1,178,465    476,255
+Mars-Ceres_fill                        0.3275     0.2054     0.1802     0.3238     0.1308
+Mars-Ceres_full_weeks                  0.1979     0.1122    0.08537     0.2099    0.03894
+Mars-Ceres_queue_mean                   784.3      817.3      764.1      949.5      420.5
+Mars-Psyche_loads                        9328       8671       5812       9805       5066
+Mars-Psyche_carried                   696,032    572,906    459,140    826,761    413,770
+Mars-Psyche_fill                        0.192      0.158     0.1267     0.2281     0.1141
+Mars-Psyche_full_weeks                0.09731    0.08062    0.05628      0.115    0.05697
+Mars-Psyche_queue_mean                  912.8      790.9      677.6      750.3      730.2
+LEO-Bennu_loads                        19,009     15,366     21,104     17,413     17,246
+LEO-Bennu_carried                   1,835,413  1,107,580  1,412,854  1,517,817    955,752
+LEO-Bennu_fill                         0.4894     0.2954     0.3768     0.4048     0.2549
+LEO-Bennu_full_weeks                   0.2821     0.1207      0.163     0.2245     0.1083
+LEO-Bennu_queue_mean                   95,196       2223      406.3     27,732      963.9
+orbit_moon_bennu_ice_short_pct          7.817      12.74      7.111      8.098      9.769
+orbit_moon_bennu_fuel_short_pct         4.261      1.651      1.587       3.05     0.8839
+orbit_moon_bennu_arrived            5,041,452  3,637,145  4,819,029  4,760,321  3,888,403
+earth_ice_short_pct                       100        100        100        100        100
+earth_fuel_short_pct                    4.648      0.586     0.9309      1.582     0.4398
+earth_arrived                      56,589,480 38,102,564 40,529,495 46,862,228 36,223,782
+three_ice_short_pct                     2.397      2.337      3.559      3.986      2.413
+three_fuel_short_pct                    4.805      2.209      2.723      2.618      1.091
+three_life_support_plant_levels_end         17      15.75      17.75       13.5         14
+three_space_isru_plant_levels_end           7          7          7       5.75       6.25
+ai_orders                                1640       1498       1244       1629       1446
+ai_orders_three                         46.25       43.5         46       26.5      28.25
+ai_orders_space                         129.2        124      122.2      107.8      132.8
+g_asked                                     0          0          0       1717       1558
+g_gap                                       0          0          0       1577       1384
+g_now                                       0          0          0      12.25      22.25
+g_cash                                      0          0          0          0          0
+treasury_end                      134,908,844146,219,730137,604,544132,539,120127,805,592
+treasury_min                           15,391     38,264     52,975     25,436     87,232
+broke_country_weeks (sum/runs)            0/0        0/0        0/0        0/0        0/0
+space_people_end                       33,904     30,596     42,330     27,000     23,743
+world_people_end                   44,053,554 45,189,762 44,926,213 44,833,832 45,398,955
+space_deaths                          230,800    252,906    263,714    223,182    267,809
+space_wages                           103,377     56,812     61,840     76,681     53,308
+money_drift                        -0.0006398 -0.0006398   -0.00066 -0.0006398   -0.00066
+ms_week                                 3.951      4.019      5.394       6.95        5.1
+
+paired difference to 0 per run, mean +- standard error
+  I5     three_all +1.00 +- 0.82 | orbit -0.25 +- 0.25 | bennu +0.00 +- 0.00 | space_people_end -3308.00 +- 10000.17
+  I      three_all +0.00 +- 0.58 | orbit +0.00 +- 0.71 | bennu +0.00 +- 0.00 | space_people_end +8426.25 +- 6328.69
+  G      three_all +0.25 +- 0.85 | orbit +1.00 +- 0.71 | bennu +0.25 +- 0.25 | space_people_end -6903.50 +- 11361.99
+  I+G    three_all +0.50 +- 0.65 | orbit +0.25 +- 0.48 | bennu +0.00 +- 0.00 | space_people_end -10160.75 +- 14183.83
