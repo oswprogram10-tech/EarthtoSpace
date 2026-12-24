@@ -1635,12 +1635,13 @@ class SimulationCore:
         self.last_week_events = []
 
         treasury_before = st.country_treasury.copy()
-        # What every building starts the week with, before any payment: stage 7 judges a space plant's wage raise by it
-        # (nothing is reserved between weeks). Used up within this tick, so neither saved nor hashed.
-        week_start_cash = st.bldg_cash_reserve.copy()
         # B2-FIX-02 N01: a pop model 2 state always enters the tick in the canonical layout (rows in UID
         # order), so no result depends on where a row happens to be stored. No-op for the legacy model.
         _layout.canonicalize(st)
+        # What every building starts the week with, before commands and payments: stage 7 judges a space plant's wage raise by
+        # it (nothing is reserved between weeks). Taken after the rows are in UID order, and no row moves again before stage 7,
+        # so row b is the same building there. Used up within this tick, so neither saved nor hashed.
+        week_start_cash = st.bldg_cash_reserve.copy()
         # B2: this week's population movement ledger (actual head-count changes, design 8.3.31); an audit
         # record on the state object, never saved or hashed. Commands (region splits) already move people.
         _moves.begin(st, int(st.current_week))
