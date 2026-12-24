@@ -25,12 +25,32 @@ GROUPS = {"mars_arcadia": "mars_ceres_psyche", "asteroid_ceres": "mars_ceres_psy
 ORDER = ("0", "P", "MINE,OXYGEN", "P,MINE,OXYGEN", "P,MINE", "P,OXYGEN", "DEMAND", "CASH", "DEMAND,MINE,OXYGEN")
 
 
+NOT_RUN = "NOT_RUN"  # the state of the game was never hashed at that week
+
+
+def hashes_at(z, weeks: int) -> tuple[str, str]:
+    """(hash, bare hash) of the game after ``weeks`` weeks, 16 signs each. A file holds the hashes of its last week; those of an earlier
+    week only if they were written down when it was played (``hash_weeks`` with ``hashes`` and ``bare_hashes``, row by row). A game cut
+    short in a table never gets the hash of its end: it is NOT_RUN."""
+    end = len(z["people"])
+    known = {end: (str(z["hash"]), str(z["bare_hash"]))}
+    if "hash_weeks" in z.files:
+        at = [int(w) for w in z["hash_weeks"]]
+        if not len(at) == len(set(at)) == len(z["hashes"]) == len(z["bare_hashes"]):
+            raise ValueError("hash_weeks, hashes and bare_hashes do not belong together")
+        for w, h, b in zip(at, z["hashes"], z["bare_hashes"]):
+            if known.setdefault(w, (str(h), str(b))) != (str(h), str(b)):
+                raise ValueError(f"two different hashes for week {w}")
+    full, bare = known.get(weeks, (NOT_RUN, NOT_RUN))
+    return full[:16], bare[:16]
+
+
 def one(path: Path, weeks: int) -> dict:
     z = np.load(path)
     tag, rules, ai, seed, jitter = path.stem.split("-")
     names, people = [str(x) for x in z["space"]], z["people"][:weeks]
-    row = {"tag": tag, "rules": rules, "ai": ai, "seed": int(seed), "jitter": int(jitter), "weeks": len(people), "hash": str(z["hash"])[:16],
-           "bare_hash": str(z["bare_hash"])[:16]}
+    full, bare = hashes_at(z, len(people))
+    row = {"tag": tag, "rules": rules, "ai": ai, "seed": int(seed), "jitter": int(jitter), "weeks": len(people), "hash": full, "bare_hash": bare}
     fell = [(names[r], w) for r, w in collapses(people)]
     by = Counter(GROUPS[n] for n, _w in fell)
     row |= {f"fell_{g}": by[g] for g in ("mars_ceres_psyche", "moon", "orbit", "bennu")}
