@@ -42,7 +42,8 @@ jobs:
             tests/test_m5b_cargo_market_endpoint.py \
             tests/test_m5b_cargo_allocation.py \
             tests/test_m5c_delivery_settlement.py \
-            tests/test_m5c_delivery_records.py
+            tests/test_m5c_delivery_records.py \
+            tests/test_endgame_settlement.py
 
       - name: Upload headless test report
         if: always()
@@ -108,7 +109,8 @@ jobs:
             tests/test_m5c_passenger_stale_view.py tests/test_m5c_passenger_native_input.py \
             tests/test_m5c_voyage_cancel_stale_view.py tests/test_m5c_voyage_cancel_native_input.py \
             tests/test_m5c_delivery_settlement_ui.py \
-            tests/test_m5c_delivery_press.py tests/test_m5c_delivery_native_input.py
+            tests/test_m5c_delivery_press.py tests/test_m5c_delivery_native_input.py \
+            tests/test_endgame_settlement_ui.py
 
       - name: Upload UI test report
         if: always()
@@ -161,6 +163,9 @@ jobs:
 
       - name: Engine 1.0 first opening, cancel and game end during the file check (synthetic files, Windows)
         run: pytest -v tests/test_engine1_cold_open.py
+
+      - name: 2100 settlement window and saves with the Windows fonts (default OFF candidate)
+        run: pytest -v tests/test_endgame_settlement_ui.py
 
       - name: Real Windows windows stay in the free area (native platform, 1920x1080)
         run: |

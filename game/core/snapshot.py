@@ -268,6 +268,8 @@ class StateSnapshot:
     country_subject_of: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     region_self_sufficiency_ema: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     region_explored: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
+    # ETS-M5C-ENDGAME-2100-A (None = OFF): the immutable 2100 settlement record, set by SimulationCore.create_snapshot
+    endgame: object | None = None
 
     @classmethod
     def from_state(

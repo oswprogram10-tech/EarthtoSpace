@@ -677,6 +677,11 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
 
         payload = _resource_wrap(core, payload)
     raw_bytes = msgpack.packb(payload, use_bin_type=True)
+    if core.endgame is not None:
+        # ETS-M5C-ENDGAME-2100-A: the 2100 record goes around the finished bytes, whatever kind of save they are
+        from endgame.save import wrap as _endgame_wrap
+
+        raw_bytes = _endgame_wrap(core.endgame, raw_bytes, core.state)  # refuses a record of another game
     compressed = zstd.ZstdCompressor(level=3).compress(raw_bytes)
     from game.atomic_io import atomic_write_bytes  # installer foundation: same bytes, but a failed write keeps the old save
 
@@ -715,6 +720,20 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
         payload = msgpack.unpackb(raw_bytes, raw=False)
     except Exception as exc:
         raise SaveLoadError("저장 데이터를 해독할 수 없습니다. 파일이 손상되었습니다") from exc
+    from game.core.experiment_save import is_endgame_payload
+
+    endgame_record = None
+    if is_endgame_payload(payload):
+        # ETS-M5C-ENDGAME-2100-A: take the record off; the bytes inside are an ordinary save, opened by its own rules below
+        from endgame.save import unwrap as _endgame_unwrap
+
+        raw_bytes, endgame_record = _endgame_unwrap(raw_bytes, experiment)
+        try:
+            payload = msgpack.unpackb(raw_bytes, raw=False)
+        except Exception as exc:
+            raise SaveLoadError("저장 데이터를 해독할 수 없습니다. 파일이 손상되었습니다") from exc
+        if is_endgame_payload(payload):
+            raise SaveLoadError("2100 결산 기록이 두 번 들어 있는 저장입니다(손상)")
     from game.history import civil_journal as _journal
 
     if _journal.is_payload(payload) or _journal.raw_marks_envelope(raw_bytes):
@@ -893,10 +912,20 @@ def load_simulation(path: str | Path, experiment=None) -> SimulationCore:
 
             state.map_markers, notes = restore_map_markers(state)
             core.load_warnings.extend(notes)
+        if endgame_record is not None:
+            from endgame.save import restore as _endgame_restore
+
+            core.endgame = _endgame_restore(endgame_record, state)
+        elif getattr(experiment, "endgame", False):
+            # ETS-M5C-ENDGAME-2100-A: a save without a record opened in a session that keeps one: recording starts here
+            from endgame.settlement import attach as _endgame_attach
+
+            core.endgame = _endgame_attach(state)
         core.create_snapshot()
         state.compute_state_hash()
         # Test-run one week on a copy so a state that only fails inside the tick is caught here.
         trial = SimulationCore(copy.deepcopy(state))
+        trial.endgame = core.endgame  # immutable: the trial week makes its own record
         trial.step_week()
         if not np.all(np.isfinite(trial.state.country_treasury)):
             raise ValueError("시험 실행 후 국고가 숫자가 아님")

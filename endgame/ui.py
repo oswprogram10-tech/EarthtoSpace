@@ -38,10 +38,14 @@ def _date(start_year: int, week: int) -> str:
     return f"{y}년 {w}주차"
 
 
-def view_html(v) -> str:
+def view_html(v, settlement: bool = False) -> str:
     """The player view as simple, wrapping rich text (nothing is cut; long text scrolls down)."""
     e = html.escape
     out = [f"<p><b>기준 시점: {e(v.reference_date)} (지금 값)</b></p>"]
+    if settlement:  # ETS-M5C-ENDGAME-2100-A is on as well: this window is not the settlement
+        from endgame.settlement_text import T
+
+        out.append(f"<p><b>{e(T['ko']['preview'])}</b></p>")
     out += [f"<p>{e(x)}</p>" for x in v.when]
     out.append("<p><b>아직 정하지 않은 것</b></p><ul>" + "".join(f"<li>{e(x)}</li>" for x in v.limits) + "</ul>")
     out.append("<p><b>나라별 원자료</b> (결산 비중 위신 30% · GDP 30% · 우주 인구·자급 25% · 마일스톤 15%, "
@@ -168,7 +172,7 @@ class EndgamePreview(QObject):
         self.week = int(snap.current_week)
         bar = self.dialog.body.verticalScrollBar()
         keep = bar.value()
-        self.dialog.body.setHtml(view_html(view))
+        self.dialog.body.setHtml(view_html(view, snap.endgame is not None))
         bar.setValue(min(keep, bar.maximum()))
         self._mark_stale()
 
@@ -194,7 +198,8 @@ class EndgamePreview(QObject):
         phase = phase_of(self.start_year, week)
         if phase in self.noticed:
             return
-        msg = arrival_notice(phase, _date(self.start_year, week), loaded)
+        msg = arrival_notice(phase, _date(self.start_year, week), loaded,
+                             getattr(self.win, "endgame_settlement", None) is not None)
         if msg is None:
             return
         self.noticed.add(phase)
