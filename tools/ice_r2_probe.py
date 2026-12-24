@@ -11,13 +11,18 @@ the week the load LEFT and again in the week it LANDED. A region that became ind
 are counted apart (``odd``), and every load whose region had another owner at landing is a row of ``ownership``. ``treasury`` stays the six countries
 of the start; ``treasury_each`` has every country, also those founded during the game (nan before that).
 
---slips writes down when every load for a store was expected to land in the week it left, and when it did (``slips``).
+--slips writes down when every load for a store was expected to land in the week it left, and when it did (``slips``). Its ``good`` is the
+row of the store (ice 2), the one of ``ownership`` the game's good id (ice 49); ``ids`` in the file says so for every column of numbers.
+
+--resume-at W plays to week W unwatched, saves, loads the save and watches from there. Nobody saw the loads leave that are then in
+flight, so they are "owner when it left unknown": who owned their region is not guessed.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import tempfile
 import time
 from collections import Counter
 from pathlib import Path
@@ -25,11 +30,13 @@ from pathlib import Path
 import numpy as np
 
 import cargo_table_probe as P
+import ice_r2_ownership
 from game.ai import evaluate_all_ai_countries
 from game.core.commands import BuildModuleCommand
 from game.core.constants import ESCROW_DELIVERED, ESCROW_IN_TRANSIT, ESCROW_LOST, OWNER_COUNTRY
 
 G0, NG = P.G0, P.NG
+whose_region = ice_r2_ownership.whose_region  # one rule for what is counted here and what the reader calls each load
 OWNERSHIP = ("cargo", "sent", "landed", "dest", "good", "qty", "money", "buyer", "owner_sent", "owner_landed", "stored", "wasted")
 SLIPS = ("cargo", "sent", "dest", "good", "qty", "expected", "landed")
 
@@ -39,21 +46,23 @@ def buyer_country(entity: int) -> int:
     return int(entity) & 0xFFFFFFFF if int(entity) >> 56 == OWNER_COUNTRY else -1
 
 
-def whose_region(buyer: int, owner_sent: int | None, owner_landed: int) -> str:
-    """Names what the two owners say about one landed load. None: the load left before it was watched."""
-    if buyer < 0:
-        return "buyer is no country"
-    if owner_sent is None:
-        return "owner when it left unknown"
-    if owner_sent != buyer:
-        return "region was not the buyer's when it left"
-    return "region the buyer's throughout" if owner_landed == buyer else "region changed owner on the way"
+def save_and_load(core, player: int):
+    """The game as it goes on from a save of this week."""
+    from game.core.experiment_save import context_of
+
+    with tempfile.TemporaryDirectory() as d:
+        path = P.save_simulation(core, Path(d) / "resume.sav")
+        core = P.load_simulation(path, context_of(core))
+    core.set_player_country(player)
+    return core
 
 
 class Probe(P.Probe):
     def __init__(self, st) -> None:
         super().__init__(st)
-        self.where: dict[int, int] = {}  # cargo id -> leg it last boarded
+        live = np.flatnonzero(st.escrow_status == ESCROW_IN_TRANSIT)  # none at the start of a game, some in a save
+        legs = np.where(st.escrow_waiting_window[live] == 1, -1, st.escrow_edge_id[live].astype(int))
+        self.where: dict[int, int] = dict(zip(st.escrow_cargo_id[live].tolist(), legs.tolist()))  # cargo id -> leg it last boarded
         self.odd = Counter()
         self.sent: dict[int, tuple[int, int, int]] = {}  # cargo id -> week it left, owner of its region then, expected landing (-1 not asked)
         self.ownership, self.slips, self.watch_slips = [], [], False
@@ -156,6 +165,7 @@ def main() -> int:
     ap.add_argument("--weeks", type=int, default=3000)
     ap.add_argument("--no-ai", action="store_true")
     ap.add_argument("--slips", action="store_true", help="also write down expected and real landing of every load for a store")
+    ap.add_argument("--resume-at", type=int, default=0, help="save and load in this week and watch only from there")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     load = P.E.SimulationCore.load_scenario
@@ -180,9 +190,16 @@ def main() -> int:
             return why
 
         supply_guard.refusal = refusal
-    probe, orders, spent = Probe(st), [], []
-    probe.watch_slips = a.slips
     others = [] if a.no_ai else [c for c in range(int(st.country_id.shape[0])) if c != a.player]
+    if a.resume_at:
+        while int(st.current_week) < a.resume_at:
+            core.enqueue_commands(evaluate_all_ai_countries(core.create_snapshot(), others))
+            core.step_week()
+        core = save_and_load(core, max(a.player, 0))
+        st = core.state
+        refused.clear()
+    probe, orders, spent, begin = Probe(st), [], [], int(st.current_week)
+    probe.watch_slips = a.slips
     while int(st.current_week) < a.weeks:
         t0 = time.perf_counter()
         cmds = evaluate_all_ai_countries(core.create_snapshot(), others)
@@ -196,7 +213,8 @@ def main() -> int:
     cols = {k: v.astype(np.float32) if v.dtype == np.float64 and v.ndim > 1 else v for k, v in cols.items()}
     a.out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
-        a.out, begin=0, regions=np.array([st.region_idx_to_code[r] for r in range(st.region_id.shape[0])]),
+        a.out, begin=begin, ids=np.array(json.dumps(ice_r2_ownership.IDS)),
+        regions=np.array([st.region_idx_to_code[r] for r in range(st.region_id.shape[0])]),
         dep=np.array(probe.dep, dtype=np.float32), dep_names=np.array(P.DEP), hash=str(core.get_state_hash()), mode=a.mode,
         bldg_region=st.bldg_region_id, bldg_key=np.array(st.bldg_idx_to_key), edge_from=st.edge_from_region, edge_to=st.edge_to_region,
         edge_cap=st.edge_capacity_max, edge_synodic=st.edge_synodic_weeks, edge_offset=st.edge_window_offset,
