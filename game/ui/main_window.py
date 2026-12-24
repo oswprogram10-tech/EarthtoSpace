@@ -224,6 +224,7 @@ class MainWindow(QMainWindow):
         self.worker.status_message.connect(self._on_status_message)
         self.worker.refusal_over.connect(self._clear_refusal_notice)
         self.worker.load_failed.connect(self._on_load_failed)
+        self.worker.load_explained.connect(self._on_load_explained)
         self.worker.scenario_meta_changed.connect(self.apply_scenario_meta)
         self.worker.pilot_player_restored.connect(self._on_pilot_player_restored)
 
@@ -1127,6 +1128,7 @@ class MainWindow(QMainWindow):
 
     def _on_timeline_changed(self, timeline: int) -> None:
         self._ui_timeline = int(timeline)
+        self._close_load_note()  # it was about the game before
         self.region_inspector.set_load_generation(int(timeline))  # R5: cancels an upgrade press held from the old game
         self.politics_panel.expect_load_generation(int(timeline))  # M5C: the old game's regions are not the loaded game's
 
@@ -1148,10 +1150,48 @@ class MainWindow(QMainWindow):
             "저장 파일을 불러오지 못했습니다.\n\n" + reason + "\n\n현재 게임은 그대로 유지됩니다.",
         )
 
+    def _on_load_explained(self, text: str) -> None:
+        """ETS-M5C-POST76: which setting is off, or newly on, in the loaded game. Not modal: the game goes on."""
+        self._close_load_note()
+        box = QMessageBox(QMessageBox.Icon.Information, "불러온 저장의 설정", text, QMessageBox.StandardButton.Ok, self)
+        box.setModal(False)
+        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        box.destroyed.connect(self._forget_load_note)
+        self._load_note = box
+        box.show()
+
+    def _forget_load_note(self) -> None:
+        self._load_note = None
+
+    def _close_load_note(self) -> None:
+        box, self._load_note = getattr(self, "_load_note", None), None
+        if box is not None:
+            box.destroyed.disconnect(self._forget_load_note)
+            box.close()
+
+    def _ask_new_save_name(self, reason: str, new_name: str) -> bool:
+        """ETS-M5C-POST76: the chosen file holds another kind of save. True: write the game to the new name instead."""
+        box = QMessageBox(QMessageBox.Icon.Warning, "다른 형식의 저장이 있습니다", reason + f"\n\n새 파일: {new_name}",
+                          QMessageBox.StandardButton.NoButton, self)
+        new_btn = box.addButton("새 파일로 저장", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("취소", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        return box.clickedButton() is new_btn
+
     def _on_save_clicked(self) -> None:
+        from game.core import save_kind
         from game.user_paths import default_save_path  # the default is the user's saves folder; a chosen path is used as is
 
-        path, _ = QFileDialog.getSaveFileName(self, "세이브 파일 저장", default_save_path(self.scenario_meta.start_year), "Solaris Save (*.sgs)")
+        start, title, kind = default_save_path(self.scenario_meta.start_year), "세이브 파일 저장", self.worker.game_save_kind()
+        if kind is not None and kind.flags:  # its own name, so a normal save of the same start is not in the way
+            start = str(Path(start).with_name(Path(start).stem + kind.file_suffix + Path(start).suffix))
+            title += f" — {kind.name_ko} 형식"
+        path, _ = QFileDialog.getSaveFileName(self, title, start, "Solaris Save (*.sgs)")
+        kind = self.worker.game_save_kind() if path else None  # the file dialog can stay open for a long time
+        reason = save_kind.overwrite_refusal(path, kind) if path else ""
+        if reason:
+            new = save_kind.free_name(path, kind)
+            path = str(new) if self._ask_new_save_name(reason, new.name) else ""
         if path and self.worker.request_save(path) is False:
             QMessageBox.warning(self, "저장하지 못했습니다", "게임을 닫는 중이라 이 저장 요청을 받지 못했습니다. 창이 닫히지 않으면 다시 시도하세요.")
 
