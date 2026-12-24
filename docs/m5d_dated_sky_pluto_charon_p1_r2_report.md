@@ -50,7 +50,7 @@
 | 실제 DE440+위성 5개, plu060 없음, 개요 GPU 그리기(EGL) 4개 날짜 | 4/4 "the buffer cannot be empty" | 4/4 그려짐(29개, 궤도선 8, 표시 8) |
 | 실제 파일 모두, 개요 그리기 4개 날짜 | 4/4 그려짐(31개, 궤도선 9) | 4/4 그려짐(31개, 궤도선 9) |
 | 실제 plu060, 2035-01-01 날짜 정보 연 채 +72h 카론 거리 | 19,594.2 km(멈춤) | 19,596.7 km(다시 연 값과 같음) |
-| 새 시험 `tests/test_engine1_pluto_r2.py` | 23 실패 / 1 통과 | 24 통과 |
+| 새 시험 `test_engine1_pluto_r2.py` 18 + `test_engine1_pluto_r2_gpu.py` 6 | 23 실패 / 1 통과(GPU 6개 모두 "the buffer cannot be empty") | 24 통과 |
 
 ### 실제 공식 파일(개발 환경, 비공개 입력, git에 넣지 않음)
 - EXE 자가 시험 단계를 소스로 직접 실행(`_step_sky_case`), 14가지:
@@ -71,9 +71,13 @@
 
 ### 빠른 시험 전체
 - 289개 파일을 하나씩(`-m "not slow"`): **6,775 통과 / 0 실패 / 149 건너뜀**(느린 시험 18개 제외). 기존 시험은 하나도 고치지 않았다
-  (기대값 변경 0, assert 완화 0). 새 시험 파일 2개: `test_engine1_pluto_r2.py` 24, `test_installer_pluto_cases_r2.py` 30 + 실제 파일 3(CI에서 건너뜀).
+  (기대값 변경 0, assert 완화 0). 새 시험 파일 3개: `test_engine1_pluto_r2.py` 18, `test_engine1_pluto_r2_gpu.py` 6,
+  `test_installer_pluto_cases_r2.py` 30 + 실제 파일 3(CI에서 건너뜀). (전체 실행 뒤 GPU 6개를 따로 파일로 옮김: 같은 시험, 합계 같음)
 - P1 때 한 번 흔들렸던 캐시 시간 비교 시험은 이번에는 통과했다(시험·기준 바꾸지 않음).
-- CI: 두 새 시험 파일을 `ci.yml`(Linux·Windows UI 단계)과 `installer-foundation.yml`(Linux·Windows) 목록에 추가.
+- CI: 새 시험을 `ci.yml`(Linux·Windows UI 단계)과 `installer-foundation.yml`(Linux·Windows) 목록에 추가. GPU 시험은 따로 실행한다.
+  첫 CI(`a422428`)에서 Linux UI 단계가 멈췄다: xvfb + Mesa에서 독립 EGL 문맥이 살아 있는 채 같은 프로세스에서 Qt GL 위젯을
+  만들면 프로세스가 끝난다(여기서도 xvfb로 재현, 순서만 바꾸면 통과). 시험 프로세스끼리의 문제이고 게임은 독립 EGL 문맥을
+  만들지 않는다. 그래서 GPU 시험을 `test_engine1_pluto_r2_gpu.py`로 나눠 다른 pytest 프로세스로 돌린다(검사 내용은 그대로).
 
 ## 3. 남은 문제
 - 독립 Windows(D:) 검수 필요: 실제 WGL 창에서 plu060 없음/불완전 상태로 개요·날짜 변경·선택을 직접 보는 것은 여기서

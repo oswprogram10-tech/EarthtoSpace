@@ -12,8 +12,10 @@ P2a The open "날짜 정보" panel kept Charon's distance of the first instant a
 P2b 1836 / 1957 (before plu060's fitted span 1978..2024-04-03) said "예측(궤도 해 작성 이후)": they are a backward
     integration; the wording now tells backward from forecast. Display only: no position, file or switch changes.
 
-SYNTHETIC plu060 files over the real ExtendedSky (as tests/test_engine1_pluto_system.py); a real GL context (EGL) for
-the GPU path, skipped without one.
+SYNTHETIC plu060 files over the real ExtendedSky (as tests/test_engine1_pluto_system.py). The GPU path (a standalone
+EGL context) is in tests/test_engine1_pluto_r2_gpu.py, run as its own process: under xvfb + Mesa a live standalone EGL
+context and the page's own Qt GL widget in one test process end the process (a test-process interaction; the game never
+makes a standalone context).
 """
 
 from __future__ import annotations
@@ -26,7 +28,6 @@ import test_engine1_pluto_system as PS
 from sky_ext_synth import line_segment
 
 from game.engine1.adapters import dated_sky as D
-from game.engine1.frame import RenderFrame
 from game.engine1.nav import BODY, SYSTEM, View
 
 
@@ -38,31 +39,6 @@ def offline(monkeypatch):
     monkeypatch.setattr(socket, "create_connection", no_network)
     monkeypatch.setattr(socket, "getaddrinfo", no_network)
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-
-
-@pytest.fixture(scope="module")
-def gl():
-    moderngl = pytest.importorskip("moderngl")
-    try:
-        ctx = moderngl.create_standalone_context(require=330, backend="egl")
-    except Exception as exc:  # noqa: BLE001
-        pytest.skip(f"no EGL context: {exc}: the GPU path is NOT checked here")
-    yield ctx
-    ctx.release()
-
-
-def _render(ctx, ses, fr):
-    """The frame through the real renderer (EngineRenderer, every pass): raises what the GPU path raises."""
-    from game.engine1.render import EngineRenderer
-
-    r = EngineRenderer(ctx, ses.assets)
-    fbo = ctx.simple_framebuffer((fr.width, fr.height), components=4)
-    try:
-        r.render(fbo, (0, 0, fr.width, fr.height), fr)
-        return np.frombuffer(fbo.read(components=3), np.uint8)
-    finally:
-        fbo.release()
-        r.release()
 
 
 def _system_frame(ses):
@@ -141,34 +117,6 @@ def PS_dates_source(tmp_path):  # noqa: N802 - the P1 module's fixture under a l
     src = PS.source_with(tmp_path, PS.plu_files(tmp_path, PS.date_segments()))
     yield src
     D.release_source(src)
-
-
-@pytest.mark.parametrize("case", sorted(NO_PLACE) + ["sample_missing"])
-def test_the_gpu_path_draws_the_overview_without_the_empty_buffer_error(gl, tmp_path, case):
-    """The reported crash itself, through the real renderer: before R2 this raised
-    "the buffer cannot be empty" (moderngl) for each case."""
-    src = PS.source_with(tmp_path, PS.plu_files(tmp_path, PS.date_segments())) if case == "sample_missing" \
-        else NO_PLACE[case](tmp_path)
-    try:
-        ses, t = PS.at(src, 2)
-        ses.hour = t / 3600.0
-        img = _render(gl, ses, _system_frame(ses))
-        assert img.size == 320 * 200 * 3 and img.max() > 0  # something (the Sun, the planets) is drawn
-    finally:
-        D.release_source(src)
-
-
-def test_the_renderer_skips_a_line_with_fewer_than_two_points(gl):
-    """Defence in depth: even a frame that carries an empty or one-point line draws (nothing for that line)."""
-    from game.engine1.render import EngineRenderer
-
-    ses, _ = PS.at(D.SkySource(None), 2)
-    fr = _system_frame(ses)
-    base = _render(gl, ses, fr)
-    bad = RenderFrame(**{**fr.__dict__, "orbit_lines": [*fr.orbit_lines, np.zeros((0, 3), np.float32),
-                                                       np.zeros((1, 3), np.float32)]})
-    assert np.array_equal(_render(gl, ses, bad), base)
-    assert EngineRenderer  # imported: the module under test
 
 
 def test_selected_pluto_losing_its_place_steps_back_and_keeps_the_others(tmp_path):
