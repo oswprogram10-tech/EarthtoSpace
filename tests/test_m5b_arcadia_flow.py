@@ -101,7 +101,7 @@ def test_window_range_is_exactly_the_open_weeks(on):
 @pytest.mark.parametrize("case,want", [
     #            ordered hub  window capacity left landed
     ("on_time", (20, 21, 0, 0, 21, 29)),
-    ("window", (40, 41, 61, 2, 104, 112)),  # the leg is full of older waiting cargo for two weeks after the window opens
+    ("window", (37, 38, 64, 0, 102, 110)),  # the window alone: no week of waiting for room
     ("capacity", (20, 21, 0, 1, 22, 30)),
 ])
 def test_same_cargo_on_time_window_closed_and_capacity_short(case, want):

@@ -51,7 +51,8 @@ SCENARIO = ROOT / "data" / "scenario_2035.json"
 FUEL = int(GOOD_ID_BY_CODE["goods.nuclear_fuel"])
 ICE = int(GOOD_ID_BY_CODE["goods.water_ice"])
 MODES = ("ai_off", "ai_all", "ai_others", "off_on")
-ORDER_WEEK = {"on_time": 20, "window": 40, "capacity": 20}
+# "window": a cargo that waits for the window only. From week 38 on (42 before COLONY-R1) older cargo fills the first open week.
+ORDER_WEEK = {"on_time": 20, "window": 37, "capacity": 20}
 TEST_QTY = 100.0
 
 
