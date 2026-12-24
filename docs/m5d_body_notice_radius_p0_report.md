@@ -144,4 +144,12 @@ P1 보고서 9절의 "CI: (푸시 뒤 채움)"은 P1 SHA를 그대로 두라는 
    - 검사기는 이를 "바이트가 다름"으로 **올바르게 거절**했지만, 시험은 Linux 문구만 기대했습니다. 검사기 코드는 고치지 않았습니다.
    - 시험이 어느 쪽 파일 시스템인지 확인하고, 각 경우의 정확한 거절 문구를 기대하도록 고쳤습니다. 단언을 느슨하게 하지는 않았습니다.
    - 이 실패 때문에 Windows의 뒤 단계(빌드·EXE 자체 시험·`check-payload dist/stable_app`)는 실행되지 않았습니다. 그래서 수정 커밋에서 다시 돌립니다.
-2. 수정 커밋: (아래 채움)
+2. 수정 커밋 `8afeafac1045a7136ec1d3fd5a85480ff68d69e7`(tree `ac40fc21ff5b5a58d25f79ccc206a3fc335503da`):
+   - CI run 51595890842: **성공 8/8**.
+   - 설치기 run 51595895265: **성공 2/2**.
+     - Linux: 1,008 통과·12 건너뜀(새 시험 82 통과). 스테이징 `--strict`는 새 허용목록 검사를 포함해 통과했고, tree `fb364478067661914dcb088a3981d5276129a759ea274831dc2f03d7c1daa641`, verify OK.
+     - Windows: 994 통과·27 건너뜀(새 시험 82 통과). 빌드 스크립트의 스테이징(새 검사 포함)이 통과했고, Windows와 Linux의 STAGE_MANIFEST가 바이트까지 같습니다(같은 tree).
+     - Windows 최종 패키지 `check-payload dist/stable_app`: `allowlist 0 entries and 0 required notice(s); refusals 0`.
+     - 합성 세레스 시험(`R1-release-refuses-synthetic`): PASS. 원래대로 세 GLB만 정확히 거절합니다.
+     - 그 밖의 시험 행 30개 PASS. 그리기 행은 CI에 OpenGL이 없어 native NOT_RUN(종료 3)이고, 기존과 같습니다.
+3. 이 보고서·HANDOFF만 고친 마지막 문서 커밋은 코드가 같습니다(문서만 다름).
