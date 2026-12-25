@@ -4,7 +4,7 @@ launch_m2_app() runs unchanged (OpenGL core format, Numba warm-up, country dialo
 like the player: pick the scenario and the first country, step weeks while paused, look at the region panel, save with the
 window's own save, step on, load the save again, step the same weeks and compare.
 
-  --mode A | B | AB               ETS_M5B_ROUTE_INTAKE=<mode> is set here, as a player would before starting the game
+  --mode A | B | AB | P | BP      ETS_M5B_ROUTE_INTAKE=<mode> is set here, as a player would before starting the game
   --mode off                      the flag is removed; ``--open FILE`` then tries to open an experiment save: it must be refused
 
 Writes <out>/m5b_route_intake_app_<mode>.json and a window picture; exit code 0 = every check passed.
@@ -29,7 +29,7 @@ WEEKS = 6
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--mode", choices=("off", "A", "B", "AB"), required=True)
+    ap.add_argument("--mode", choices=("off", "A", "B", "AB", "P", "BP"), required=True)
     ap.add_argument("--scenario", default="scenario_2035")
     ap.add_argument("--open", type=Path)
     ap.add_argument("--keep", type=Path, help="a save of another kind: choosing its name must not write over it")

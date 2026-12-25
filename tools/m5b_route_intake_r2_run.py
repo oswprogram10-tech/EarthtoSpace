@@ -2,7 +2,7 @@
 computers can be compared week by week and part by part (reads the game, changes nothing).
 
     python tools/m5b_route_intake_r2_run.py --root . --scenario 2035 --arm B --seed 777 --ai on --weeks 3432 --out b.npz
-    python tools/m5b_route_intake_r2_run.py --diff a.npz b.npz
+    python tools/m5b_route_intake_r2_run.py --diff a.npz b.npz        also against the small Linux files of docs/raw/m5b_route_intake_r2/linux
 
 ``--root``  the checkout that is played: this one, R1 (7d65ac4: the original B) or main #83 (7f7f2ba: OFF only).
 Arms: OFF, B, and in this checkout only P (money set aside at the latest settled price) and BP (both); A and AB: R1's diagnosis only.
@@ -195,22 +195,40 @@ def measures(s, kinds, dividends) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return w, lb, d
 
 
+def weekly(z) -> tuple[np.ndarray, dict, np.ndarray, np.ndarray | None]:
+    """(state hash of every week as eight bytes, meta, weeks the arrays were written down, four bytes of every array), of a full or a small file."""
+    h = z["hash"] if z["hash"].dtype == np.uint64 else np.array([int(x[:16], 16) for x in z["hash"]], dtype=np.uint64)
+    weeks = z["part_weeks"] if "part_weeks" in z else np.arange(1, len(h) + 1)
+    return h, json.loads(str(z["meta"])), weeks, (z["part"] & np.uint64(0xFFFFFFFF)).astype(np.uint32) if "part" in z else None
+
+
+def slim(src: str, dst: str) -> int:
+    """A small copy to keep: the hash and the AI orders of every week; the arrays in weeks 1-330, every 13th, and around the angles whose
+    cosine is the hardest to round (tools/m5b_route_intake_r2_cos.py)."""
+    z = np.load(src)
+    h, meta, weeks, part = weekly(z)
+    hard = (155, 223, 381, 1156, 1311, 1480, 1611, 1655, 2269, 2308, 2655, 2789, 2893, 3022, 3045, 3498)
+    keep = np.array([w <= 330 or w % 13 == 0 or any(abs(int(w) - 1 - x) <= 2 for x in hard) for w in weeks])
+    np.savez_compressed(dst, hash=h, orders=z["orders"], meta=json.dumps(meta), **({"part": part[keep].astype(np.uint64), "part_weeks": weeks[keep]} if part is not None else {}))
+    return 0
+
+
 def diff(one: str, two: str) -> int:
-    a, b = np.load(one), np.load(two)
-    ma, mb = json.loads(str(a["meta"])), json.loads(str(b["meta"]))
-    n = min(len(a["hash"]), len(b["hash"]))
-    bad = np.flatnonzero(a["hash"][:n] != b["hash"][:n])
-    act = np.flatnonzero(a["orders"][:n] != b["orders"][:n])
+    za, zb = np.load(one), np.load(two)
+    (ha, ma, wa, a), (hb, mb, wb, b) = weekly(za), weekly(zb)
+    n = min(len(ha), len(hb))
+    bad = np.flatnonzero(ha[:n] != hb[:n])
+    act = np.flatnonzero(za["orders"][:n] != zb["orders"][:n])
     out = {"weeks": n, "state_hash_first_difference": int(bad[0]) + 1 if bad.size else None, "ai_orders_first_difference": int(act[0]) + 1 if act.size else None,
-           "same_save": ma["save"] == mb["save"]}
-    if "part" in a and "part" in b:
+           "same_save": ma["save"] == mb["save"] if ma["weeks"] == mb["weeks"] else "not the same length"}
+    if a is not None and b is not None:
         common = [x for x in ma["parts"] if x in mb["parts"]]
-        ia, ib = [ma["parts"].index(x) for x in common], [mb["parts"].index(x) for x in common]
-        d = a["part"][:n][:, ia] != b["part"][:n][:, ib]
-        first = [(int(np.flatnonzero(d[:, k])[0]) + 1, common[k]) for k in range(len(common)) if d[:, k].any()]
-        out["parts_compared"], out["parts_first_difference"] = len(common), sorted(first)[:12]
+        both, ra, rb = np.intersect1d(wa, wb, return_indices=True)
+        d = a[ra][:, [ma["parts"].index(x) for x in common]] != b[rb][:, [mb["parts"].index(x) for x in common]]
+        first = [(int(both[np.flatnonzero(d[:, k])[0]]), common[k]) for k in range(len(common)) if d[:, k].any()]
+        out["parts_compared"], out["weeks_of_parts"], out["parts_first_difference"] = len(common), len(both), sorted(first)[:12]
     print(ma["scenario"], ma["arm"], "|", mb["arm"], ma["seed"], "ai" if ma["ai"] else "no-ai", json.dumps(out, ensure_ascii=False), flush=True)
-    return 0 if not bad.size and not act.size and out["same_save"] and not out.get("parts_first_difference") else 1
+    return 0 if not bad.size and not act.size and out["same_save"] is not False and not out.get("parts_first_difference") else 1
 
 
 def main() -> int:
@@ -230,8 +248,11 @@ def main() -> int:
     p.add_argument("--stop-hash", default="")
     p.add_argument("--variant", default="", help="a note for the file, e.g. which processor features were switched off")
     p.add_argument("--diff", nargs=2, metavar="FILE")
+    p.add_argument("--slim", nargs=2, metavar=("FILE", "SMALL"))
     p.add_argument("--out")
     a = p.parse_args()
+    if a.slim:
+        return slim(*a.slim)
     if a.diff:
         return diff(*a.diff)
     if not a.out:
