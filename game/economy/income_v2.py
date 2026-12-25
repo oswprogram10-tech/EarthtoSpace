@@ -218,12 +218,17 @@ def stage7_distribute_v2(state, emp_at_pay: np.ndarray, bldg_dividend_out: np.nd
     re = np.empty(cap, dtype=np.int64)
     ra = np.empty(cap, dtype=np.float64)
     n_r = int(state.region_id.shape[0])
+    paid_size = state.pop_size
+    if state.m5b_subsistence:  # ETS-M5B-SUBSISTENCE trial, ON only: people outside jobs have a purse of their own
+        from game.economy.subsistence_trial import wage_sizes
+
+        paid_size = wage_sizes(state)
     reg_bldg_ptr, reg_bldg_idx = build_csr(state.bldg_region_id, n_r)  # region lists only (no market lists)
     reg_pop_ptr, reg_pop_idx = build_csr(state.pop_region_id, n_r)
     n = _stage7_distribute_v2_serial(
         int(state.region_id.shape[0]), state.region_owner_country_id, state.bldg_region_id, state.bldg_owner_entity_id,
         emp_at_pay, state.bldg_wages_paid, state.bldg_taxes_paid, bldg_dividend_out, state.bldg_cash_reserve,
-        state.pop_region_id, state.pop_profession, state.pop_size, state.pop_cash, state.country_treasury,
+        state.pop_region_id, state.pop_profession, paid_size, state.pop_cash, state.country_treasury,
         state.country_investment_pool, state.corp_capital, state.bldg_out_good_ids, bldg_lost_out, state.tick_goods_lost,
         reg_bldg_ptr, reg_bldg_idx, reg_pop_ptr, reg_pop_idx, rk, rpt, rp, ret, re, ra,
     )

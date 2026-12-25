@@ -385,6 +385,9 @@ class SimState:
     # an explicit isolated choice (resource_discovery=True, ETS_M46_RESOURCE_DISCOVERY=1) on the 1836 scenario; saved
     # only inside its own experimental envelope.
     m46_resources: dict = field(default_factory=dict)
+    # ETS-M5B-SUBSISTENCE-COMPARISON-R1 (game.economy.subsistence_trial). Empty dict = OFF (the default): nothing computed,
+    # saved or hashed. ON only by options given to the loader or the developer flag, 1836 only.
+    m5b_subsistence: dict = field(default_factory=dict)
 
     @classmethod
     def allocate(
@@ -862,6 +865,11 @@ class SimState:
             from game.history.resource_discovery import hash_update as _resource_hash
 
             _resource_hash(h, self)
+        if self.m5b_subsistence:
+            # Subsistence trial; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.economy.subsistence_trial import hash_update as _subsistence_hash
+
+            _subsistence_hash(h, self)
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their

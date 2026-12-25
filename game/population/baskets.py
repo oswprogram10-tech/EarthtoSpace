@@ -231,6 +231,12 @@ def _build_supply_presence_mask(
     return mask
 
 
+def _subsistence():
+    from game.economy import subsistence_trial  # ETS-M5B-SUBSISTENCE trial, ON only (it imports the population package)
+
+    return subsistence_trial
+
+
 def stage3_compute_pop_orders(state: SimState) -> None:
     """Compute Stage 3 pop 8-basket consumption orders and aggregate into markets."""
     n_markets = state.market_id.shape[0]
@@ -255,7 +261,7 @@ def stage3_compute_pop_orders(state: SimState) -> None:
         state.pop_region_id,
         state.pop_size,
         state.pop_sol,
-        state.pop_cash,
+        state.pop_cash if not state.m5b_subsistence else _subsistence().order_cash(state),
         state.pop_basket_target_cost,
         state.pop_order_good_qty,
         state.region_market_id,
@@ -271,6 +277,8 @@ def stage3_compute_pop_orders(state: SimState) -> None:
         BASKET_ITEM_MIN_SOL,
         BASKET_ITEM_MIN_ERA,
     )
+    if state.m5b_subsistence:
+        _subsistence().eat_own(state)
     _six = SpatialIndex(state)
     _aggregate_pop_orders_to_markets_serial(
         n_regions,

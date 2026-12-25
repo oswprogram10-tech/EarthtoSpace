@@ -165,6 +165,11 @@ def _state_context_of(core) -> ExperimentContext:
             from game.economy.delivery_settlement import CONTEXT_KIND as _DELIVERY_KIND
 
             return ExperimentContext(True, str(delivery.get("scenario_id", "")), str(st.geo_map_id), _DELIVERY_KIND)
+        if getattr(st, "m5b_subsistence", None):
+            # ETS-M5B-SUBSISTENCE: opens only saves of the same options and evidence
+            from game.economy.subsistence_trial import context as _subsistence_context
+
+            return _subsistence_context(st)
         resources = getattr(st, "m46_resources", None) if st is not None else None
         if resources and str(resources.get("scenario_id", "")) == "scenario_1836":
             from game.history.resource_discovery import CONTEXT_KIND as _RESOURCE_KIND

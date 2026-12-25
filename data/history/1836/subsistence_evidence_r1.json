@@ -1,0 +1,348 @@
+{
+ "schema": "ets.m5b.subsistence_evidence.v1",
+ "scenario_id": "scenario_1836",
+ "status": "비교 실험 전용. 채택된 역사 수치가 아니다. 연도·지역·분모가 서로 다르다",
+ "land_rule": "그 묶음(group)의 1836 시나리오 인구를 그 묶음의 경지가 시작 생활수준으로 먹였다고 본다(수입·수출·가축 먹이·휴경·종자는 자료가 없어 넣지 못함). 헥타르는 묶음 안의 지역별 몫을 정하고, 항목 안에서는 실제 지도 면적으로 나눈다",
+ "land": [
+  {
+   "id": "france",
+   "group": "FRA",
+   "hectares": 25500075,
+   "rights": 1.0,
+   "year": 1846,
+   "regions": [
+    "hist1836.FRA_TOULOUSE",
+    "hist1836.FRA_LYONNAIS",
+    "hist1836.FRA_BURGUNDY",
+    "hist1836.FRA_NORMANDY",
+    "hist1836.FRA_POITOU",
+    "hist1836.FRA_ALSACE",
+    "hist1836.FRA_PROVENCE",
+    "hist1836.FRA_AUVERGNE",
+    "hist1836.FRA_BERRY",
+    "hist1836.FRA_FLANDERS",
+    "hist1836.FRA_CHAMPAGNE",
+    "hist1836.FRA_TOURAINE",
+    "hist1836.FRA_FRANCHE_COMTE",
+    "hist1836.FRA_BRITTANY",
+    "hist1836.FRA_PARIS",
+    "hist1836.FRA_LORRAINE",
+    "hist1836.FRA_GUYENNE",
+    "hist1836.FRA_LANGUEDOC",
+    "hist1836.FRA_LIMOUSIN",
+    "hist1836.FRA_PICARDY"
+   ],
+   "source": "https://numdam.org/item/JSFS_1863__4__203_0.pdf",
+   "note": "지적조사(1808-1846) terres labourables, 코르시카 제외"
+  },
+  {
+   "id": "england",
+   "group": "UK",
+   "hectares": 4149001,
+   "rights": 1.0,
+   "year": 1827,
+   "regions": [
+    "hist1836.GBR_NORTHUMBRIA",
+    "hist1836.GBR_WEST_COUNTRY",
+    "hist1836.GBR_EAST_MIDLANDS",
+    "hist1836.GBR_SOUTH_COAST",
+    "hist1836.GBR_LANCASHIRE",
+    "hist1836.GBR_WEST_MIDLANDS",
+    "hist1836.GBR_YORKSHIRE",
+    "hist1836.GBR_LONDON",
+    "hist1836.GBR_EAST_ANGLIA"
+   ],
+   "source": "https://numdam.org/item/JSFS_1863__4__203_0.pdf",
+   "note": "W. Couling 1827 의회 추정치 terres labourables"
+  },
+  {
+   "id": "wales",
+   "group": "UK",
+   "hectares": 360387,
+   "rights": 1.0,
+   "year": 1827,
+   "regions": [
+    "hist1836.GBR_WALES"
+   ],
+   "source": "https://numdam.org/item/JSFS_1863__4__203_0.pdf",
+   "note": "같은 자료"
+  },
+  {
+   "id": "scotland",
+   "group": "UK",
+   "hectares": 1009227,
+   "rights": 1.0,
+   "year": 1827,
+   "regions": [
+    "hist1836.GBR_SCOTTISH_HIGHLANDS",
+    "hist1836.GBR_SCOTTISH_LOWLANDS"
+   ],
+   "source": "https://numdam.org/item/JSFS_1863__4__203_0.pdf",
+   "note": "같은 자료"
+  },
+  {
+   "id": "ireland",
+   "group": "UK",
+   "hectares": 2180783,
+   "rights": 1.0,
+   "year": 1827,
+   "regions": [
+    "hist1836.GBR_CONNACHT",
+    "hist1836.GBR_ULSTER",
+    "hist1836.GBR_MUNSTER",
+    "hist1836.GBR_LEINSTER"
+   ],
+   "source": "https://numdam.org/item/JSFS_1863__4__203_0.pdf",
+   "note": "같은 자료"
+  },
+  {
+   "id": "prussia",
+   "group": "PRU",
+   "hectares": 11711190,
+   "rights": 1.0,
+   "year": 1849,
+   "regions": [
+    "hist1836.PRU_POSEN",
+    "hist1836.PRU_EAST_PRUSSIA",
+    "hist1836.PRU_SAXONY",
+    "hist1836.PRU_BRANDENBURG",
+    "hist1836.PRU_WESTPHALIA",
+    "hist1836.PRU_POMERANIA",
+    "hist1836.PRU_SILESIA",
+    "hist1836.PRU_WEST_PRUSSIA",
+    "hist1836.PRU_RHINELAND"
+   ],
+   "source": "https://www.numdam.org/item/JSFS_1869__10__4_0.pdf",
+   "note": "superficies labourables 1849"
+  },
+  {
+   "id": "usa_new_england",
+   "group": "USA",
+   "hectares": 4512485,
+   "rights": 1.0,
+   "year": 1850,
+   "regions": [
+    "hist1836.USA_MAINE",
+    "hist1836.USA_NEW_HAMPSHIRE",
+    "hist1836.USA_VERMONT",
+    "hist1836.USA_MASSACHUSETTS",
+    "hist1836.USA_RHODE_ISLAND",
+    "hist1836.USA_CONNECTICUT"
+   ],
+   "source": "https://www2.census.gov/prod2/decennial/documents/1850c-06.pdf",
+   "note": "1850년 개간지(improved land). 목초지가 들어 있고 시작보다 14년 뒤라 상한에 가까움. 주별 표의 글자 인식이 불완전해 5개 권역 합계를 씀"
+  },
+  {
+   "id": "usa_middle",
+   "group": "USA",
+   "hectares": 10603010,
+   "rights": 1.0,
+   "year": 1850,
+   "regions": [
+    "hist1836.USA_NEW_YORK",
+    "hist1836.USA_NEW_JERSEY",
+    "hist1836.USA_PENNSYLVANIA",
+    "hist1836.USA_DELAWARE",
+    "hist1836.USA_MARYLAND"
+   ],
+   "source": "https://www2.census.gov/prod2/decennial/documents/1850c-06.pdf",
+   "note": "1850년 개간지(improved land). 목초지가 들어 있고 시작보다 14년 뒤라 상한에 가까움. 주별 표의 글자 인식이 불완전해 5개 권역 합계를 씀"
+  },
+  {
+   "id": "usa_southern",
+   "group": "USA",
+   "hectares": 10770421,
+   "rights": 1.0,
+   "year": 1850,
+   "regions": [
+    "hist1836.USA_VIRGINIA",
+    "hist1836.USA_NORTH_CAROLINA",
+    "hist1836.USA_SOUTH_CAROLINA",
+    "hist1836.USA_GEORGIA",
+    "hist1836.USA_FLORIDA_TERRITORY"
+   ],
+   "source": "https://www2.census.gov/prod2/decennial/documents/1850c-06.pdf",
+   "note": "1850년 개간지(improved land). 목초지가 들어 있고 시작보다 14년 뒤라 상한에 가까움. 주별 표의 글자 인식이 불완전해 5개 권역 합계를 씀"
+  },
+  {
+   "id": "usa_southwestern",
+   "group": "USA",
+   "hectares": 6242976,
+   "rights": 1.0,
+   "year": 1850,
+   "regions": [
+    "hist1836.USA_ALABAMA",
+    "hist1836.USA_MISSISSIPPI",
+    "hist1836.USA_LOUISIANA",
+    "hist1836.USA_ARKANSAS",
+    "hist1836.USA_TENNESSEE"
+   ],
+   "source": "https://www2.census.gov/prod2/decennial/documents/1850c-06.pdf",
+   "note": "1850년 개간지(improved land). 목초지가 들어 있고 시작보다 14년 뒤라 상한에 가까움. 주별 표의 글자 인식이 불완전해 5개 권역 합계를 씀"
+  },
+  {
+   "id": "usa_northwestern",
+   "group": "USA",
+   "hectares": 13210383,
+   "rights": 1.0,
+   "year": 1850,
+   "regions": [
+    "hist1836.USA_OHIO",
+    "hist1836.USA_INDIANA",
+    "hist1836.USA_ILLINOIS",
+    "hist1836.USA_MICHIGAN_TERRITORY",
+    "hist1836.USA_WISCONSIN_TERRITORY",
+    "hist1836.USA_MISSOURI",
+    "hist1836.USA_KENTUCKY"
+   ],
+   "source": "https://www2.census.gov/prod2/decennial/documents/1850c-06.pdf",
+   "note": "1850년 개간지(improved land). 목초지가 들어 있고 시작보다 14년 뒤라 상한에 가까움. 주별 표의 글자 인식이 불완전해 5개 권역 합계를 씀"
+  },
+  {
+   "id": "java",
+   "group": "JAVA",
+   "hectares": 884265,
+   "rights": 0.817,
+   "year": 1836,
+   "regions": [
+    "hist1836.DEI_EAST_JAVA",
+    "hist1836.DEI_CENTRAL_JAVA",
+    "hist1836.DEI_YOGYAKARTA",
+    "hist1836.DEI_PREANGER",
+    "hist1836.DEI_BATAVIA"
+   ],
+   "source": "https://textilelab.net/wp-content/uploads/2024/01/Peasant-Households.pdf",
+   "note": "표 1.3 경지 884,265 ha(1836). 표 1.2 강제 재배가 경지의 18.3%를 차지해 이용권에서 뺌. 당시 면적은 25%쯤 적게 신고됐다는 지적이 있음(Van Niel, https://doi.org/10.2307/3350734)"
+  }
+ ],
+ "land_unknown": "그 밖의 모든 지역(인도·브라질·캐나다·호주·알제리·자바 밖 동인도 등)은 자료를 찾지 못해 미상이다. 기본값에서는 경지 0 = 자급 0",
+ "household": [
+  {
+   "id": "great_britain",
+   "persons": 4.762,
+   "year": 1831,
+   "regions": [
+    "hist1836.GBR_NORTHUMBRIA",
+    "hist1836.GBR_WEST_COUNTRY",
+    "hist1836.GBR_EAST_MIDLANDS",
+    "hist1836.GBR_SOUTH_COAST",
+    "hist1836.GBR_LANCASHIRE",
+    "hist1836.GBR_WEST_MIDLANDS",
+    "hist1836.GBR_YORKSHIRE",
+    "hist1836.GBR_LONDON",
+    "hist1836.GBR_EAST_ANGLIA",
+    "hist1836.GBR_WALES",
+    "hist1836.GBR_SCOTTISH_HIGHLANDS",
+    "hist1836.GBR_SCOTTISH_LOWLANDS"
+   ],
+   "source": "https://www.visionofbritain.org.uk/census/table_page.jsp?tab_id=GB1831ABS_M%5B1%5D",
+   "checked": "16,260,381명 / 3,414,175가족으로 다시 계산해 일치(https://www.historyhome.co.uk/peel/social/popgbire.html)"
+  },
+  {
+   "id": "france",
+   "persons": 3.95,
+   "year": 1851,
+   "regions": [
+    "hist1836.FRA_TOULOUSE",
+    "hist1836.FRA_LYONNAIS",
+    "hist1836.FRA_BURGUNDY",
+    "hist1836.FRA_NORMANDY",
+    "hist1836.FRA_POITOU",
+    "hist1836.FRA_ALSACE",
+    "hist1836.FRA_PROVENCE",
+    "hist1836.FRA_AUVERGNE",
+    "hist1836.FRA_BERRY",
+    "hist1836.FRA_FLANDERS",
+    "hist1836.FRA_CHAMPAGNE",
+    "hist1836.FRA_TOURAINE",
+    "hist1836.FRA_FRANCHE_COMTE",
+    "hist1836.FRA_BRITTANY",
+    "hist1836.FRA_PARIS",
+    "hist1836.FRA_LORRAINE",
+    "hist1836.FRA_GUYENNE",
+    "hist1836.FRA_LANGUEDOC",
+    "hist1836.FRA_LIMOUSIN",
+    "hist1836.FRA_PICARDY"
+   ],
+   "source": "https://upload.wikimedia.org/wikipedia/commons/d/dd/Statistique_de_la_France%3B_2nd_Serie%2C_Territoire_et_Population%2C_Vol._II_%28IA_dli.granth.105856%29.pdf",
+   "checked": "Legoyt 1860의 1851년 표와 일치(https://numdam.org/item/JSFS_1860__1__149_0)"
+  },
+  {
+   "id": "prussia",
+   "persons": 5.134,
+   "year": 1849,
+   "regions": [
+    "hist1836.PRU_POSEN",
+    "hist1836.PRU_EAST_PRUSSIA",
+    "hist1836.PRU_SAXONY",
+    "hist1836.PRU_BRANDENBURG",
+    "hist1836.PRU_WESTPHALIA",
+    "hist1836.PRU_POMERANIA",
+    "hist1836.PRU_SILESIA",
+    "hist1836.PRU_WEST_PRUSSIA",
+    "hist1836.PRU_RHINELAND"
+   ],
+   "source": "https://www.ifo.de/en/welcome-ipehd-ifo-prussian-economic-history-database",
+   "checked": "직접 확인하지 못함(사용자가 준 값)"
+  },
+  {
+   "id": "usa",
+   "persons": 5.5556,
+   "year": 1850,
+   "regions": [
+    "hist1836.USA_MAINE",
+    "hist1836.USA_NEW_HAMPSHIRE",
+    "hist1836.USA_VERMONT",
+    "hist1836.USA_MASSACHUSETTS",
+    "hist1836.USA_RHODE_ISLAND",
+    "hist1836.USA_CONNECTICUT",
+    "hist1836.USA_NEW_YORK",
+    "hist1836.USA_NEW_JERSEY",
+    "hist1836.USA_PENNSYLVANIA",
+    "hist1836.USA_DELAWARE",
+    "hist1836.USA_MARYLAND",
+    "hist1836.USA_VIRGINIA",
+    "hist1836.USA_NORTH_CAROLINA",
+    "hist1836.USA_SOUTH_CAROLINA",
+    "hist1836.USA_GEORGIA",
+    "hist1836.USA_FLORIDA_TERRITORY",
+    "hist1836.USA_ALABAMA",
+    "hist1836.USA_MISSISSIPPI",
+    "hist1836.USA_LOUISIANA",
+    "hist1836.USA_ARKANSAS",
+    "hist1836.USA_TENNESSEE",
+    "hist1836.USA_OHIO",
+    "hist1836.USA_INDIANA",
+    "hist1836.USA_ILLINOIS",
+    "hist1836.USA_MICHIGAN_TERRITORY",
+    "hist1836.USA_WISCONSIN_TERRITORY",
+    "hist1836.USA_MISSOURI",
+    "hist1836.USA_KENTUCKY"
+   ],
+   "source": "https://www2.census.gov/library/publications/decennial/1850/1850c/1850-statistical-compendium-part-2.pdf",
+   "checked": "표 XCIX: 100명당 18.00가족. 백인·자유 유색인만, 노예 제외"
+  }
+ ],
+ "household_unknown": "아일랜드·자바·인도·브라질 등은 미상. 실행할 때 쓰는 가정값은 옵션 h_unknown으로 따로 적는다",
+ "household_note": "평균 가구원 수는 일자리 하나에 딸린 부양 인원과 다르다. 한 집에 버는 사람이 둘이면 절반이 된다. 비교 실험의 상한 쪽 값으로만 쓴다",
+ "not_used": [
+  {
+   "what": "영국 1831 농업 주업 가족 28.15%(961,134/3,414,175)",
+   "why": "시나리오의 농민 62%와 분모가 달라 직종 비율을 고치지 않고 적어 두기만 함"
+  },
+  {
+   "what": "미국 1840 농업 77.51%",
+   "why": "기록된 직업 가운데 비율이지 전체 인구 비율이 아님. 직접 확인하지 못함",
+   "source": "https://www2.census.gov/library/publications/decennial/1850/1850a/1850-census-report-section-1.pdf"
+  },
+  {
+   "what": "자바 1836 강제 재배 가구 67.1%",
+   "why": "가구가 얼마나 일했는지는 자료가 없어 경지 18.3%만 반영"
+  },
+  {
+   "what": "브라질 일부 표본",
+   "why": "전국 경지나 가구로 넓힐 수 없음",
+   "source": "https://periodicos.ufjf.br/index.php/locus/article/download/31579/22462/126120"
+  }
+ ]
+}

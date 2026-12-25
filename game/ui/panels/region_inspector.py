@@ -920,7 +920,7 @@ class RegionInspectorPanel(QWidget):
         self._pop_table.setRowCount(len(r.pops))
         for row, p in enumerate(r.pops):
             vals = (
-                p.profession,
+                p.profession if p.group is None else f"{p.group[0]} {p.profession}",
                 f"{p.size:,}",
                 f"{p.sol:.2f}",
                 f"{p.wealth:.2f}",
@@ -928,6 +928,8 @@ class RegionInspectorPanel(QWidget):
             )
             for col, v in enumerate(vals):
                 self._pop_table.setItem(row, col, QTableWidgetItem(v))
+            if p.group is not None:
+                self._pop_table.item(row, 0).setToolTip(p.group[1])
 
         # Local goods table
         self._local_table.setRowCount(len(r.local_goods))

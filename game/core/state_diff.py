@@ -48,6 +48,7 @@ from game.economy import procurement_check as _procurement
 from game.economy import delivery_settlement as _delivery
 from game.economy import power_rules as _power_rules
 from game.economy import relief_pilot as _relief_mod
+from game.economy.subsistence_trial import group_label
 from game.economy.relief_pilot import view as _relief_view
 from game.history.civil_journal import ENTRY_TITLE as _JOURNAL_TITLE, view as _journal_view
 from game.history.resource_discovery import view as _resources_view
@@ -216,6 +217,7 @@ class PopSummary:
     sol: float
     wealth: float
     radical_ratio: float
+    group: tuple[str, str] | None = None  # ETS-M5B-SUBSISTENCE trial, ON only: household group and what it means
 
 
 @dataclass(frozen=True, slots=True)
@@ -940,6 +942,9 @@ def build_state_diff(
                 country_sol_weighted[oc] += sz * sol
             prof_id = int(st.pop_profession[p])
             prof_name = PROF_NAME_BY_ID[prof_id] if 0 <= prof_id < len(PROF_NAME_BY_ID) else "UNKNOWN"
+            pop_group = None
+            if st.m5b_subsistence:  # ETS-M5B-SUBSISTENCE trial, ON only: which of the household groups the row is
+                pop_group = group_label(st, p)
             p_list.append(
                 PopSummary(
                     pop_id=p,
@@ -948,6 +953,7 @@ def build_state_diff(
                     sol=sol,
                     wealth=float(st.pop_wealth[p]),
                     radical_ratio=float(st.pop_radical_ratio[p]),
+                    group=pop_group,
                 )
             )
         r_avg_sol = (r_sol_sum / r_pop_sum) if r_pop_sum > 0 else 10.0
