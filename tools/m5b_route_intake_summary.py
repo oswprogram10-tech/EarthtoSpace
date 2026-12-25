@@ -12,6 +12,7 @@ Reads ``<scenario>.<arm>.<ai>.<seed>.npz`` (weekly runs) and writes
                        a window and for room on a leg, later than expected when sent, stored, did not fit, still on its way at the end
 * ``wishes.csv``       rule A: weeks per settlement, good and reason
 * ``world.csv``        all scenarios, per fifth of the run: people, living standard, basket, employment, GDP, treasury; Earth and space apart
+* ``waits.csv``        2035: per run the ten ice loads to Psyche and Ceres that waited longest, leg by leg, by their permanent id
 * ``events.csv``       2035: every fall over 25 %: the steepest 13 weeks and, from 26 weeks before to their end, how much of each essential
                        good the plants missed, how much of that lay in the store, empty weeks, power, living standard
 * ``gaps.csv``         ice on Psyche in the two weeks the client named, W1842-1956 and W2848-2958"""
@@ -73,7 +74,7 @@ def main() -> None:
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    runs, settle, supply, cargo, wishes, world, gaps, events = ([] for _ in range(8))
+    runs, settle, supply, cargo, wishes, world, gaps, events, waits = ([] for _ in range(9))
     for k, m, z in load(a.runs):
         tag, reg, sup, cty = list(k), z["reg"], z["sup"], z["cty"]
         R, S, C = ({n: i for i, n in enumerate(m[x])} for x in ("REG", "SUP", "CARGO"))
@@ -123,7 +124,8 @@ def main() -> None:
                                      *(v for g in (2, 5, 3) for v in (100 * miss[g] / need[g], 100 * x[:, g, S["missing_beside_stock"]].sum() / need[g],
                                                                       int((x[:, g, S["stock"]] <= 1e-6).sum()))),
                                      float(reg[lo:hi, r, R["plant_efficiency"]].min()), float(reg[lo:hi, r, R["life_support"]].min()),
-                                     int(x[:, 10, S["stock"]].min()), float(x[-1, 2, S["on_the_way"]]), float(sol[lo]), float(reg[lo, r, R["f_cash"]]),
+                                     int(x[:, 10, S["stock"]].min()), float(x[-1, 2, S["on_the_way"]]), need[2] / (hi - lo), m["stock_max"][r][2] * (hi - lo) / need[2],
+                                     float(sol[lo]), float(reg[lo, r, R["f_cash"]]),
                                      100 * float(reg[lo, r, R["employed"]] / max(1.0, reg[lo, r, R["jobs"]]))])
             for g in range(10):
                 s = sup[:, r, g].astype(np.float64)
@@ -147,6 +149,12 @@ def main() -> None:
                                         avg(done[:, C["landed"]] - done[:, C["sent"]]), avg(done[:, C["wait_window"]]), avg(done[:, C["wait_room"]]),
                                         avg(late), float(late.max(initial=0.0)), done[:, C["stored"]].sum(), done[:, C["overflow"]].sum(),
                                         int(done[:, C["lost"]].sum()), q[:, C["qty"]].sum() - done[:, C["qty"]].sum()])
+        far = c[np.isin(c[:, C["dest"]], [names.index("asteroid_psyche"), names.index("asteroid_ceres")]) & (c[:, C["good"]] == 49) & (c[:, C["landed"]] >= 0)]
+        for q in far[np.argsort(-(far[:, C["wait_window"]] + far[:, C["wait_room"]]), kind="stable")][:10]:
+            waits.append(tag + [int(q[0]), names[int(q[C["origin"]])], names[int(q[C["dest"]])], m["countries"][int(q[C["seller"]])],
+                                m["countries"][int(q[C["buyer"]])], q[C["qty"]], q[C["money"]], int(q[C["sent"]]),
+                                *(int(q[C[f"board_{j}"]]) if q[C[f"board_{j}"]] >= 0 else "" for j in range(1, 6)), int(q[C["wait_window"]]),
+                                int(q[C["wait_room"]]), int(q[C["expected"]]), int(q[C["landed"]]), q[C["stored"]], q[C["overflow"]]])
         r = names.index("asteroid_psyche")
         for lo, hi in ((1842, 1956), (2848, 2958)):
             if hi > T:
@@ -169,9 +177,11 @@ def main() -> None:
     write(a.out / "wishes.csv", base + ["settlement", "good", "reason", "weeks", "amount", "first_week", "last_week"], wishes)
     write(a.out / "world.csv", base + ["week", "where", "people", "sol", "basket", "employed", "employed_pct", "sales", "wages", "facility_cash", "hh_cash",
                                        "missing_essentials_pct", "gdp_all", "treasury_all", "investment_pool_all"], world)
+    write(a.out / "waits.csv", base + ["cargo_id", "from", "to", "from_country", "to_country", "amount", "paid", "sent", "leg_2", "leg_3", "leg_4", "leg_5",
+                                       "leg_6", "weeks_waiting_window", "weeks_waiting_room", "expected_landing", "landed", "stored", "overflow"], waits)
     write(a.out / "events.csv", base + ["settlement", "fall_pct", "steepest_week", "lost_13_weeks", "end"]
           + [f"{g}_{n}" for g in ("ice", "fuel", "propellants") for n in ("missing_pct", "missing_beside_stock_pct", "empty_weeks")]
-          + ["power_low", "life_support_low", "oxygen_low", "ice_on_the_way", "sol_before", "facility_cash_before", "jobs_filled_before_pct"], events)
+          + ["power_low", "life_support_low", "oxygen_low", "ice_on_the_way", "ice_need_a_week", "full_store_lasts_weeks", "sol_before", "facility_cash_before", "jobs_filled_before_pct"], events)
     write(a.out / "gaps.csv", base + ["weeks", "ice_at_start", "peak_on_the_way", "arrived", "stored", "overflow", "needed", "received", "empty_weeks",
                                       "longest_empty", "people_start", "people_end", "loads_still_waiting", "amount_still_waiting", "their_weeks_waiting_window",
                                       "their_weeks_waiting_room"], gaps)
