@@ -74,9 +74,9 @@ def account(st, r: int) -> LifeSupportAccount:
     row = st.region_local_goods[r]
     option = registry().option_at(LAW_SLOT_LIFE_SUPPORT, effective_law(st, r, LAW_SLOT_LIFE_SUPPORT))
     own, until = _own_law(st, r)
-    from game.core.state_diff import _format_week_date  # the top bar's own 1-based year/week (lazy: it imports us)
+    from game.core.week_label import week_date
 
-    until_date = _format_week_date(until, int(st.start_year)) if own and until >= 0 else ""
+    until_date = week_date(until, int(st.start_year)) if own and until >= 0 else ""
     return LifeSupportAccount(
         region_id=r,
         need=tuple(float(row[g, 1]) for g in GOODS),

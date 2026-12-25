@@ -6,6 +6,8 @@ import hashlib
 from dataclasses import dataclass
 from typing import Iterable, Sequence
 
+from game.kernel.rng import code_key
+
 PRIORITY_L1 = 100
 PRIORITY_L2 = 50
 PRIORITY_L3 = 30
@@ -499,9 +501,7 @@ def country_order_ranks(codes: Sequence[str]) -> list[int]:
     reordering the scenario's country list changed the 1836 economy. The key is a SplitMix hash of
     crc32(code) (not the alphabet, so no country is first by its name); ties fall back to the code.
     """
-    from game.ai.determinism import country_key
-
-    order = sorted(range(len(codes)), key=lambda i: (country_key(codes[i]), str(codes[i])))
+    order = sorted(range(len(codes)), key=lambda i: (code_key(codes[i]), str(codes[i])))
     ranks = [0] * len(codes)
     for rank, i in enumerate(order):
         ranks[i] = rank

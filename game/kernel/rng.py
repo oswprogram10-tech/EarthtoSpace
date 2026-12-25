@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import zlib
 
 import numpy as np
 from numba import float64, njit, types, uint64
@@ -33,6 +34,22 @@ def rng_float64(state: np.uint64) -> tuple[np.uint64, float]:
     new_state, raw = splitmix64_next(state)
     val = float(raw >> _SHIFT_11) * (1.0 / 9007199254740992.0)
     return new_state, val
+
+
+_MASK64 = 0xFFFFFFFFFFFFFFFF
+
+
+def mix64(z: int) -> int:
+    """One SplitMix64 step on a plain int: spreads a small number over 64 bits."""
+    z = (z + 0x9E3779B97F4A7C15) & _MASK64
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & _MASK64
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & _MASK64
+    return (z ^ (z >> 31)) & _MASK64
+
+
+def code_key(code: str) -> int:
+    """A stable number for a permanent code: an order that follows neither the row of the code nor the alphabet."""
+    return mix64(zlib.crc32(str(code).encode("utf-8")))
 
 
 def keyed_uint64(seed: int, *key: int | str) -> int:

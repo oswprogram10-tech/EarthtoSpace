@@ -667,7 +667,7 @@ def strict_unpack(raw: bytes) -> dict:
     """Decode this test's save refusing any map with a repeated key (else equal to the normal decode)."""
     import msgpack
 
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
     from game.economy.power_rules import _no_repeated_keys, _RepeatedKey
 
     try:
@@ -684,7 +684,7 @@ def is_payload(payload: Any) -> bool:
 
 
 def wrap(core, inner: dict) -> dict:
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     st, bad = core.state, errors(core.state)
     p = int(getattr(core, "player_country_id", -1))
@@ -700,7 +700,7 @@ def wrap(core, inner: dict) -> dict:
 
 def unwrap(env: dict, ctx) -> tuple[dict, dict]:
     """Check an envelope against the running session's context: (inner payload, player record)."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     if env.get("__experiment__") != EXPERIMENT_TAG or not _int(env.get("__save_format__")) \
             or env.get("__save_format__") != EXPERIMENT_SAVE_FORMAT:
@@ -728,7 +728,7 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
 
 
 def resolve_player(state, player: dict) -> int:
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     c = _row(np.asarray(state.country_uid, dtype=np.int64), player["uid"])
     if c < 0 or str(state.country_idx_to_code[c]) != player["code"]:

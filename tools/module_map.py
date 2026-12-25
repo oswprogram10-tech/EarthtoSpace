@@ -20,8 +20,8 @@ PACKAGES = ("game", "endgame", "build")
 # Layers from the bottom up. A module may use its own layer and every layer below it. The first prefix that fits counts.
 LAYERS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("kernel", ("game.kernel",)),
-    ("base", ("game.atomic_io", "game.user_paths", "game.tech_design_registry", "game.core.constants", "game.core.eras",
-              "game.core.week_label", "game.core.display_names", "game.core.rng")),
+    ("base", ("game.atomic_io", "game.user_paths", "game.core.constants", "game.core.eras", "game.core.week_label",
+              "game.core.display_names", "game.core.rng", "game.core.errors")),
     ("data model", ("game.core.state", "game.core.commands", "game.core.uids", "game.core.layout", "game.core.indexes",
                     "game.core.owners", "game.core.blocks", "game.core.buildings", "game.core.map_markers", "game.core.semantic_hash")),
     ("rules", ("game.economy", "game.politics", "game.population", "game.space", "game.diplomacy", "game.history", "game.geo",
@@ -29,8 +29,10 @@ LAYERS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("host", ("game.content", "game.core")),
     ("ai", ("game.ai",)),
     ("render", ("game.renderer", "game.engine1", "game.giants_view", "game.moon_runtime", "game.surface_hub", "game.surface_mercury",
-                "game.surface_venus", "game.sky", "game.body_assets", "game.themes")),
+                "game.surface_venus", "game.sky", "game.body_assets", "game.themes",
+                "game.ui.elided_label")),  # one small Qt label the map views use too; it imports Qt only
     ("ui", ("game.ui",)),
+    ("audit", ("game.tech_design_registry",)),  # compares the technology design with every layer; only tools and tests use it
     ("start", ("build",)),
 )
 

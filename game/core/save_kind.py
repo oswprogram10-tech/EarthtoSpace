@@ -39,7 +39,8 @@ import zstandard as zstd
 
 from game import atomic_io
 from game.core.experiment_save import ENDGAME_SAVE_FORMAT, ENDGAME_TAG, NO_CONTEXT, ExperimentContext, context_of
-from game.core.persistence import SaveLoadError, load_save_bytes
+from game.core.errors import SaveLoadError
+from game.core.persistence import load_save_bytes
 from game.economy import delivery_settlement as _delivery
 from game.economy import power_rules as _power
 

@@ -207,7 +207,7 @@ def is_experiment_payload(payload: Any) -> bool:
 
 def encode(core, inner: dict) -> dict:
     """Wrap a format-6 payload of an opted-in session; refuses anything else."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
     from game.politics.pol21 import SCENARIO_1836
 
     st = core.state
@@ -237,7 +237,7 @@ def encode(core, inner: dict) -> dict:
 
 def unwrap(env: dict, ctx: ExperimentContext | None) -> tuple[dict, dict]:
     """Check an experimental envelope against the running session: (inner payload, player record)."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
     from game.politics.pol21 import SCENARIO_1836
 
     from game.diplomacy.ideology_diplomacy import ENVELOPE_KIND_KEY
@@ -282,7 +282,7 @@ def unwrap(env: dict, ctx: ExperimentContext | None) -> tuple[dict, dict]:
 
 def resolve_player(state, player: dict) -> int:
     """The player's row by permanent UID; the code must agree. Never a row index from the file or the session."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     rows = np.nonzero(np.asarray(state.country_uid, dtype=np.int64) == int(player["uid"]))[0].tolist()
     if len(rows) != 1:

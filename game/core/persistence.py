@@ -26,6 +26,7 @@ from game.core.constants import (
     MAX_ROUTE_HOPS,
 )
 from game.core.engine import SimulationCore
+from game.core.errors import SaveLoadError
 from game.core.state import SimState
 
 # Version 0 = saves written before the version key existed (same layout). Bump when the layout changes.
@@ -83,10 +84,6 @@ _GROUP_KEY: dict[str, str] = {
 }
 # Arrays whose axis 0 belongs to another group than their prefix says.
 _GROUP_OVERRIDE: dict[str, str] = {"escrow_settled_count_by_region": "region"}
-
-
-class SaveLoadError(Exception):
-    """A save file that cannot be loaded; str(exc) is a Korean reason for the player."""
 
 
 def _encode_state(state: SimState) -> dict[str, Any]:

@@ -684,7 +684,7 @@ def _no_repeated_keys(pairs: list) -> dict:
 
 def strict_unpack(raw: bytes) -> dict:
     import msgpack
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     try:
         return msgpack.unpackb(raw, raw=False, object_pairs_hook=_no_repeated_keys)
@@ -701,7 +701,7 @@ def is_payload(payload: Any) -> bool:
 
 
 def wrap(core, inner: dict) -> dict:
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     st = core.state
     if not is_on(st):
@@ -719,7 +719,7 @@ def wrap(core, inner: dict) -> dict:
 
 def unwrap(env: dict, ctx) -> tuple[dict, dict]:
     """Check an envelope against the running session's context: (inner payload, player record)."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     if ctx is None or not getattr(ctx, "opt_in", False) or getattr(ctx, "kind", "") != CONTEXT_KIND:
         raise SaveLoadError(MSG_NEEDS_OPT_IN)
@@ -764,7 +764,7 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
 
 
 def resolve_player(state, player: dict) -> int:
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     rows = np.nonzero(np.asarray(state.country_uid, dtype=np.int64) == int(player["uid"]))[0].tolist()
     if len(rows) != 1 or str(state.country_idx_to_code[int(rows[0])]) != player["code"]:
