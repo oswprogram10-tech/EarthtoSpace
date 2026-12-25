@@ -26,6 +26,7 @@ from game.core.commands import (
     SplitRegionCommand,
 )
 from game.economy import farm_pilot as _farm
+from game.core.blocks import state_blocks
 from game.core.buildings import build_reject_text
 from game.core.engine import SimulationCore
 from game import atomic_io
@@ -525,9 +526,7 @@ class SimWorker(QThread):
             _bp.check_loaded(new_core, ctx)
             pilot = _bp.state_has_pilot(new_core.state)
             n_c_new = int(new_core.state.country_id.shape[0])
-            if pilot or new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
-                    or new_core.state.m45_relief or new_core.state.m5a_journal or new_core.state.m5b_settlement \
-                    or new_core.state.m5b_power or new_core.state.m5c_delivery or new_core.state.m46_resources:
+            if pilot or state_blocks().any_on(new_core.state):
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0

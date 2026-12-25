@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from numba import njit
 
+from game.core.blocks import state_blocks
 from game.core.constants import ESCROW_IN_TRANSIT, PROFESSION_COUNT, PROF_UNEMPLOYED
 from game.core.state import SimState
 from game.economy.logistics import build_region_supply_lead_weeks
@@ -36,62 +37,6 @@ def _pop_aggregates(pop_size, pop_region_id, pop_profession, pop_radical_ratio, 
             if reg_has_atmo[r] == 0:
                 c_space_pop[c] += np.float64(sz)
                 c_space_rad[c] += np.float64(sz) * rad
-
-
-def _farm_pilot_view(state: SimState):
-    if not state.m43_farm:
-        return None
-    from game.economy.farm_pilot import view
-
-    return view(state)
-
-
-def _treaty_view(state: SimState):
-    if not state.m44_treaty:
-        return None
-    from game.diplomacy.treaties import view
-
-    return view(state)
-
-
-def _relief_view(state: SimState):
-    if not state.m45_relief:
-        return None
-    from game.economy.relief_pilot import view
-
-    return view(state)
-
-
-def _resources_view(state: SimState):
-    if not state.m46_resources:
-        return None
-    from game.history.resource_discovery import view
-
-    return view(state)
-
-
-def _pol21_view(state: SimState):
-    if not state.pol21:
-        return None
-    from game.politics.pol21 import view
-
-    return view(state)
-
-
-def _bills_view(state: SimState):
-    if not state.pol21 or "bills" not in state.pol21:
-        return None
-    from game.politics.bills import view
-
-    return view(state)
-
-
-def _civil_view(state: SimState):
-    if not state.pol21 or "civil" not in state.pol21:
-        return None
-    from game.politics.civil_transition import view
-
-    return view(state)
 
 
 def _ro_copy(arr: np.ndarray) -> np.ndarray:
@@ -483,16 +428,10 @@ class StateSnapshot:
             ),
             region_layers=_ro_copy(state.region_layer),
             region_node_types=_ro_copy(state.region_node_type),
-            pol21=_pol21_view(state),
-            bills=_bills_view(state),
-            farm_pilot=_farm_pilot_view(state),
-            treaty=_treaty_view(state),
-            civil=_civil_view(state),
-            relief=_relief_view(state),
-            resources=_resources_view(state),
             country_prestige=_ro_copy(state.country_prestige),
             country_subject_type=_ro_copy(state.country_subject_type),
             country_subject_of=_ro_copy(state.country_subject_of),
             region_self_sufficiency_ema=_ro_copy(state.region_self_sufficiency_ema),
             region_explored=_ro_copy(state.region_explored),
+            **state_blocks().views(state),  # the read-only views of the optional parts that are on (None = OFF)
         )

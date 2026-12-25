@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from game.core.blocks import state_blocks
 from game.core.constants import (
     ESCROW_EMPTY,
     ESCROW_IN_TRANSIT,
@@ -660,11 +661,8 @@ class SimState:
         if self.market_inbound_general_supply.shape[0] > 0:
             totals[:GENERAL_GOOD_END] += np.sum(self.market_inbound_general_supply, axis=0)
 
-        # 4) ETS-M45 relief pilot (ON only): delivered relief grain held for the relief service
-        if self.m45_relief:
-            from game.economy.relief_pilot import _good as _relief_good, relief_stock
-
-            totals[_relief_good()] += relief_stock(self)
+        # 4) Goods kept in an optional part that is on (relief grain held for the relief service)
+        state_blocks().add_goods(totals, self)
 
         return totals
 
@@ -682,12 +680,8 @@ class SimState:
             total += float(np.sum(self.escrow_amount_money[in_transit]))
         for item in self.construction_queue:
             total += float(item.get("escrow_cash", 0.0))
-        if self.m5b_settlement:
-            # ETS-M5B settlement test (ON only): cash travelling with settlers who left their cohort and have not landed
-            from game.space.settlement import cash_in_transit
-
-            total += cash_in_transit(self)
-        return total
+        # money kept in an optional part that is on (settlers on their way)
+        return state_blocks().add_money(total, self)
 
     def compute_state_hash(self) -> str:
         """Compute deterministic SHA-256 hash over canonical little-endian SoA arrays."""
@@ -817,51 +811,8 @@ class SimState:
             for arr in (self.country_uid, self.pop_uid, self.bldg_uid):
                 h.update(np.ascontiguousarray(arr).astype("<i8").tobytes())
             h.update(np.asarray([self.next_country_uid, self.next_pop_uid, self.next_bldg_uid], dtype="<i8").tobytes())
-        if self.pol21:
-            # M4-2.1B/C runtime; only hashed when switched on, so every OFF state keeps its existing hash.
-            from game.politics.pol21 import hash_update
-
-            hash_update(h, self)
-        if self.m43_farm:
-            # M4-3C pilot; only hashed when switched on, so every OFF state keeps its existing hash.
-            from game.economy.farm_pilot import hash_update as _farm_hash
-
-            _farm_hash(h, self)
-        if self.m44_treaty:
-            # M4-4A treaty pilot; only hashed when switched on, so every OFF state keeps its existing hash.
-            from game.diplomacy.treaties import hash_update as _treaty_hash
-
-            _treaty_hash(h, self)
-        if self.m45_relief:
-            # M4-5 relief pilot; only hashed when switched on, so every OFF state keeps its existing hash.
-            from game.economy.relief_pilot import hash_update as _relief_hash
-
-            _relief_hash(h, self)
-        if self.m5a_journal:
-            # M5-A civilian journal; only hashed when switched on, so every OFF state keeps its existing hash.
-            from game.history.civil_journal import hash_update as _journal_hash
-
-            _journal_hash(h, self)
-        if self.m5b_settlement:
-            # M5-B settlement test; only hashed when switched on, so every OFF state keeps its existing hash.
-            from game.space.settlement import hash_update as _settle_hash
-
-            _settle_hash(h, self)
-        if self.m5b_power:
-            # M5-B power rules; only hashed when switched on, so every OFF state keeps its existing hash.
-            from game.economy.power_rules import hash_update as _power_hash
-
-            _power_hash(h, self)
-        if self.m5c_delivery:
-            # M5-C delivery settlement; only hashed when switched on, so every OFF state keeps its existing hash.
-            from game.economy.delivery_settlement import hash_update as _delivery_hash
-
-            _delivery_hash(h, self)
-        if self.m46_resources:
-            # M4-6 resource discovery; only hashed when switched on, so every OFF state keeps its existing hash.
-            from game.history.resource_discovery import hash_update as _resource_hash
-
-            _resource_hash(h, self)
+        # Optional parts (game.content.blocks): each only when it is on, so every OFF state keeps its existing hash.
+        state_blocks().hash_update(h, self)
         if self.province_uid.shape[0] > 0:
             # M4-1 geography; only hashed when a map is bound, so map-less states keep their hashes.
             # A03: the immutable map tables (area, centre, kind, state, map id) enter through their
