@@ -241,6 +241,8 @@ def stage3_aggregate_orders_kernel(
 
 def stage3_aggregate_orders(state: SimState) -> None:
     """Run Stage 3 building cash reservation & order aggregation."""
+    from game.economy.route_intake import reserve_price
+
     reg_edge_ptr, reg_edge_idx = build_edge_incidence(state.edge_from_region, state.edge_to_region, state.region_id.shape[0])
     stage3_aggregate_orders_kernel(
         state.current_week,
@@ -266,7 +268,7 @@ def stage3_aggregate_orders(state: SimState) -> None:
         state.bldg_throttle,
         state.region_market_id,
         state.region_has_atmosphere,
-        state.market_prev_price,
+        reserve_price(state),  # market_prev_price; ETS-M5B-ROUTE-INTAKE-R2 "P" (OFF by default): the latest settled price
         state.market_buy_orders,
         state.region_stockpile,
         state.region_stockpile_max,

@@ -68,7 +68,7 @@ class SaveKind:
     start_year: int = 0  # 0 = the file does not say
     geo_map_id: str = field(default="", compare=False)  # of a contract or power rules save: it opens only on this map
     power: bool = False
-    route: str = ""  # "A", "B" or "AB"
+    route: str = ""  # "A", "B", "AB", "P" or "BP"
 
     @property
     def settings(self) -> tuple[bool, bool, bool, str]:

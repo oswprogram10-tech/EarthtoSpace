@@ -615,7 +615,7 @@ def load_scenario_into_state(
 
     _delivery_maybe_enable(state, m5c_delivery, str(raw.get("scenario_id", "")))
     # ETS-M5B-ROUTE-INTAKE-COMPARE-R1: two experimental supply rules to be compared (OFF unless m5b_route_intake=... or
-    # ETS_M5B_ROUTE_INTAKE=A|B|AB); last, because they are never combined with any setting above
+    # ETS_M5B_ROUTE_INTAKE=A|B|AB|P|BP); last, because they are never combined with any setting above
     from game.economy.route_intake import maybe_enable as _ri_maybe_enable
 
     _ri_maybe_enable(state, m5b_route_intake, str(raw.get("scenario_id", "")))

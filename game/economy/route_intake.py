@@ -6,6 +6,14 @@
          This is part "I" of ETS-M5B-ICE-R2 (3e20e9d), its arithmetic taken over unchanged (``economy.inbound``), not a new rule.
 ``AB``   both.
 
+ETS-M5B-ROUTE-INTAKE-R2 adds one more rule to be compared, alone and with B, never with A:
+
+``P``    the money a facility sets aside for its orders is worked out from the latest price that is settled, the one of last week.
+         The normal game uses the price of the week before that: ``market_prev_price`` is one settlement behind when the orders are
+         made (economy.orders runs before economy.market moves the prices on). Nothing is foreseen: this week's price is not known
+         yet. Same half on top, same limit by the facility's cash, same amounts, same settlement price.
+``BP``   B and P.
+
 Windows, travel time, leg capacity, stores, prices, freight, wages, laws, who may buy from whom, who goes first and what a source
 keeps for itself are not changed by either. Nothing is given away: every load is bought from a real store and paid at departure.
 
@@ -32,6 +40,8 @@ log = logging.getLogger(__name__)
 
 ENV_FLAG = "ETS_M5B_ROUTE_INTAKE"
 MODES = {"A": (True, False), "B": (False, True), "AB": (True, True)}
+PRICE_MODES = {"P": (False, False), "BP": (False, True)}  # with "latest_price": True in the block, which no other block has
+WORDS = (*MODES, *PRICE_MODES)
 SCENARIOS = {"scenario_1836": 1836, "scenario_1957": 1957, "scenario_2035": 2035}
 RULES_VERSION = 1
 
@@ -65,11 +75,17 @@ def inbound_on(state) -> bool:
     return bool(state.m5b_route_intake and state.m5b_route_intake["inbound"])
 
 
+def reserve_price(state) -> np.ndarray:
+    """The prices the orders of this week set money aside with (economy.orders, before this week's settlement)."""
+    d = state.m5b_route_intake
+    return state.market_current_price if d and d.get("latest_price") else state.market_prev_price
+
+
 def before_market(state):
     """Called just before the market stage: rule A raises the refill orders, rule B's outlook is what the market kernel gets."""
     from game.economy import inbound, inbound_fast, prestock
 
-    if not is_on(state):
+    if not prestock_on(state) and not inbound_on(state):
         return inbound.OFF
     ahead = inbound_fast.look_ahead(state)
     if prestock_on(state):
@@ -79,20 +95,23 @@ def before_market(state):
 
 def mode_of(state) -> str:
     """"" when OFF, else the word the game was started with."""
-    d = state.m5b_route_intake
-    return next((m for m, v in MODES.items() if d and v == (d["prestock"], d["inbound"])), "")
+    return mode_in(state.m5b_route_intake)
 
 
 def mode_in(block: Any) -> str:
     """The word a saved block stands for ("" = none, or damaged)."""
-    ok = isinstance(block, dict) and type(block.get("prestock")) is bool and type(block.get("inbound")) is bool
-    return next((m for m, v in MODES.items() if ok and v == (block["prestock"], block["inbound"])), "")
+    if not isinstance(block, dict) or type(block.get("prestock")) is not bool or type(block.get("inbound")) is not bool \
+            or block.get("latest_price", True) is not True:
+        return ""
+    modes = PRICE_MODES if "latest_price" in block else MODES
+    return next((m for m, v in modes.items() if v == (block["prestock"], block["inbound"])), "")
 
 
 def status_text(state) -> str:
     """The notice for the region panel; empty when OFF."""
     what = {"A": "닫힌 운송 창 앞 유료 선비축", "B": "도착할 때의 빈자리만큼만 발송",
-            "AB": "닫힌 운송 창 앞 유료 선비축 + 도착할 때의 빈자리만큼만 발송"}.get(mode_of(state), "")
+            "AB": "닫힌 운송 창 앞 유료 선비축 + 도착할 때의 빈자리만큼만 발송", "P": "주문 예치금을 최신 확정 가격으로 계산",
+            "BP": "도착할 때의 빈자리만큼만 발송 + 주문 예치금을 최신 확정 가격으로 계산"}.get(mode_of(state), "")
     return f"[시험] {what}" if what else ""
 
 
@@ -102,8 +121,8 @@ def maybe_enable(state, requested: str | None, scenario_id: str) -> None:
     if not mode:
         return
     why = ""
-    if mode not in MODES:
-        why = f"{NAME}의 값은 {', '.join(MODES)} 중 하나여야 합니다(현재 {mode!r})"
+    if mode not in WORDS:
+        why = f"{NAME}의 값은 {', '.join(WORDS)} 중 하나여야 합니다(현재 {mode!r})"
     elif SCENARIOS.get(scenario_id) != int(state.start_year):
         why = f"{NAME}은 1836·1957·2035 시나리오에서만 켤 수 있습니다(현재 {scenario_id or '?'})"
     elif any(getattr(state, n, None) for n in OTHER_BLOCKS):
@@ -113,8 +132,9 @@ def maybe_enable(state, requested: str | None, scenario_id: str) -> None:
             raise RouteIntakeError(why)
         log.warning("%s ignored: %s", ENV_FLAG, why)
         return
-    prestock, inbound = MODES[mode]
-    state.m5b_route_intake = {"version": RULES_VERSION, "scenario_id": scenario_id, "prestock": prestock, "inbound": inbound}
+    prestock, inbound = (MODES | PRICE_MODES)[mode]
+    state.m5b_route_intake = {"version": RULES_VERSION, "scenario_id": scenario_id, "prestock": prestock, "inbound": inbound,
+                              **({"latest_price": True} if mode in PRICE_MODES else {})}
 
 
 # ------------------------------------------------------------------------------------------------ save, hash
@@ -123,9 +143,8 @@ def errors(state) -> list[str]:
     d = getattr(state, "m5b_route_intake", None)
     if not d:
         return []
-    if not isinstance(d, dict) or set(d) != {"version", "scenario_id", "prestock", "inbound"} or not _int(d["version"]) \
-            or d["version"] != RULES_VERSION or not isinstance(d["scenario_id"], str) \
-            or type(d["prestock"]) is not bool or type(d["inbound"]) is not bool or not (d["prestock"] or d["inbound"]):
+    if not isinstance(d, dict) or set(d) - {"latest_price"} != {"version", "scenario_id", "prestock", "inbound"} \
+            or not _int(d["version"]) or d["version"] != RULES_VERSION or not isinstance(d["scenario_id"], str) or not mode_in(d):
         return [f"{NAME} 블록의 판/규칙 표시가 맞지 않습니다"]
     if SCENARIOS.get(d["scenario_id"]) != int(state.start_year):
         return [f"{NAME} 블록의 시나리오({d['scenario_id']})와 게임의 시작 연도({state.start_year!r})가 맞지 않습니다"]
@@ -230,7 +249,7 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
         raise SaveLoadError(f"[잘못된 저장] {NAME} 저장의 게임 상태가 형식 6 + 시험 블록이 아닙니다(손상)")
     if not isinstance(player, dict) or not _int(player.get("uid")) or not isinstance(player.get("code"), str):
         raise SaveLoadError(f"[잘못된 저장] {NAME} 저장의 조작국 기록이 없습니다(손상)")
-    mode = next((m for m, v in MODES.items() if v == (block.get("prestock"), block.get("inbound"))), "?")
+    mode = mode_in(block) or "?"
     if ctx is None or not getattr(ctx, "opt_in", False) or getattr(ctx, "kind", "") != f"{CONTEXT_KIND}:{mode}" \
             or ctx.scenario_id != env.get("scenario_id") or ctx.geo_map_id != env.get("geo_map_id"):
         raise SaveLoadError(f"{MSG_NEEDS_OPT_IN} (이 저장: {env.get('scenario_id')}, {ENV_FLAG}={mode})")
