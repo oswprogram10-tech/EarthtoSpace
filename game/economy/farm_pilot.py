@@ -316,6 +316,12 @@ def _restore(state, fid: int, rec: dict) -> None:
     state.bldg_active_pms[fid, 0] = 0
 
 
+def owner_change_events(ev: dict) -> list[dict]:
+    """An event of an owner change, followed by the farms that change restored as events of their own."""
+    restored = ev.pop("m43c_farms_restored", ())
+    return [ev, *restored]
+
+
 def reconcile_owners(state) -> list[dict]:
     """ETS-M43-C-FARM-OWNER-FIX: the pilot is approved for Prussia's farms only. A registered farm whose region
     no longer belongs to the pilot country (independence / release, any route) goes back to its recorded

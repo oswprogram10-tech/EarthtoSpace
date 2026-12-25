@@ -25,7 +25,6 @@ UPWARD = {
     ("game.economy.forecast_pair", "game.core.forecast_worker"): "the start file of that process",
     ("game.economy.forecast_pair", "build.numba_cache"): "compiled code for that process",
     ("game.economy.procurement_check", "game.core.construction_status"): "one shared text",
-    ("game.space.supply_readiness", "game.core.engine"): "two constants of the 2035 lunar base rule",
     ("game.space.settlement_r1_convert", "game.core.persistence"): "converter of old test saves: opens and writes files",
     ("game.history.belgium_pilot", "game.core.experiment_save"): "session kind of its own save envelope",
     ("endgame.save", "game.core.experiment_save"): "marks of the 2100 record around a save",

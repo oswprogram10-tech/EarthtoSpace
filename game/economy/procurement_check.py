@@ -1,7 +1,7 @@
 """ETS-M5B-1957-PROCUREMENT-GUARD-R2: read-only notice about strategic materials of a construction order.
 
 Why this exists. A building order takes its cash deposit at once, but the strategic part of its materials (propellants,
-spacecraft modules ...) is only ever drawn from the site's own stockpile (engine ``_advance_construction_queue``: a
+spacecraft modules ...) is only ever drawn from the site's own stockpile (``game.economy.construction.ConstructionQueue.advance``: a
 strategic good with nothing on hand stalls the project as ``MISSING_<good>``). Stockpiles are refilled by the automatic
 strategic reorder in ``orders.stage3_aggregate_orders``, which skips every good whose stockpile cap is 0
 (``if max_cap <= 0.0: continue``). In the 1957 start the four unbuilt space sites (Moon, Mars, low Earth orbit, Ceres)

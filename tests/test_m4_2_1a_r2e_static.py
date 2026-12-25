@@ -83,7 +83,7 @@ def test_scores_outside_the_canon_form_are_refused(s):
 
 def test_not_wired_into_engine_ai_saves_snapshot_or_state_hash():
     files = ["game/core/engine.py", "game/core/persistence.py", "game/core/state.py", "game/core/snapshot.py",
-             *[str(p.relative_to(ROOT)) for p in (ROOT / "game" / "ai").glob("*.py")]]
+             *[str(p.relative_to(ROOT)) for d in ("ai", "content") for p in (ROOT / "game" / d).rglob("*.py")]]
     for f in files:
         assert "r2e_static" not in (ROOT / f).read_text(encoding="utf-8"), f
 

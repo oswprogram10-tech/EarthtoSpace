@@ -131,9 +131,8 @@ def enabled() -> bool:
 
 
 def _base_rule() -> tuple[int, frozenset[str]]:
-    """The 2035 Shackleton base rule of ETS-M5-B R3 (game.core.engine), imported late: engine imports state_diff's
-    neighbours, so a module-level import here would be circular."""
-    from game.core.engine import M5B_LUNAR_BASE_CODES, M5B_LUNAR_BASE_START_YEAR
+    """The 2035 Shackleton base rule of ETS-M5-B R3 (game.economy.construction)."""
+    from game.economy.construction import M5B_LUNAR_BASE_CODES, M5B_LUNAR_BASE_START_YEAR
 
     return M5B_LUNAR_BASE_START_YEAR, M5B_LUNAR_BASE_CODES
 

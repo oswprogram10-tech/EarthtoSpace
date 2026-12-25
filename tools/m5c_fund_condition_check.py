@@ -30,14 +30,15 @@ if str(ROOT) not in sys.path:
 
 import numpy as np  # noqa: E402
 
-import game.core.engine as engine  # noqa: E402
+import game.content.orders.economy as building_orders  # noqa: E402
 from game.ai.controller import evaluate_all_ai_countries  # noqa: E402
 from game.ai.profiles import RLV_TECH_IDX  # noqa: E402
 from game.core.constants import LAYER_EARTH, LOCAL_OXYGEN, LOCAL_WATER  # noqa: E402
+from game.core.engine import SimulationCore  # noqa: E402
 
 WORLDS = ("now", "space", "all")
 MIN_SOL, MIN_ACCESS = 10.0, 0.5  # design v4.4, Era 5
-_ask_building, _ask = engine.building_action, engine.decide
+_ask_building, _ask = building_orders.building_action, building_orders.decide
 
 
 def stable_base(st, r: int) -> bool:
@@ -68,13 +69,13 @@ def run(job) -> dict:
 
     def ask(st, c, perm):
         d = _ask(st, c, perm)
-        if perm == engine.PERM_PRIVATE_INVESTMENT_FUNDS and not met(st, c, asked["region"], world):
+        if perm == building_orders.PERM_PRIVATE_INVESTMENT_FUNDS and not met(st, c, asked["region"], world):
             return SimpleNamespace(allowed=False)
         return d
 
-    engine.building_action, engine.decide = ask_building, ask
+    building_orders.building_action, building_orders.decide = ask_building, ask
     try:
-        core = engine.SimulationCore.load_scenario(ROOT / "data" / f"{scenario}.json", seed=seed)
+        core = SimulationCore.load_scenario(ROOT / "data" / f"{scenario}.json", seed=seed)
         st, last = core.state, -1
         deposits = {k: 0.0 for k in ("earth", "earth_fund", "space", "space_fund")}
         orders = {"earth": 0, "space": 0}
@@ -96,7 +97,7 @@ def run(job) -> dict:
                 "treasury": float(st.country_treasury.sum()), "pool": float(st.country_investment_pool.sum()),
                 "pop": int(st.pop_size.sum()), "rlv": int((st.country_tech_owned[:, RLV_TECH_IDX] != 0).sum())}
     finally:
-        engine.building_action, engine.decide = _ask_building, _ask
+        building_orders.building_action, building_orders.decide = _ask_building, _ask
 
 
 def main() -> int:
