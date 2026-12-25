@@ -376,6 +376,10 @@ class SimState:
     # (the default): nothing computed, saved or hashed. ON only by an explicit choice at the start of a 2035 game
     # (m5b_power=True, ETS_M5B_POWER_RULES=1); saved only inside its own experimental envelope.
     m5b_power: dict = field(default_factory=dict)
+    # ETS-M5B-ROUTE-INTAKE-COMPARE-R1 two experimental supply rules to be compared (game.economy.route_intake). Empty dict =
+    # OFF (the default): nothing computed, saved or hashed. ON only by an explicit choice at the start of a game
+    # (m5b_route_intake="A" | "B" | "AB", ETS_M5B_ROUTE_INTAKE); saved only inside its own envelope.
+    m5b_route_intake: dict = field(default_factory=dict)
     # ETS-M5C-D04-SETTLEMENT-A public payment for delivered oxygen/water by contract (game.economy.delivery_settlement).
     # Empty dict = OFF (the default): nothing computed, saved or hashed. ON only by an explicit choice at the start of a
     # game (m5c_delivery=True, ETS_M5C_DELIVERY_SETTLEMENT=1); saved only inside its own experimental envelope.
@@ -852,6 +856,11 @@ class SimState:
             from game.economy.power_rules import hash_update as _power_hash
 
             _power_hash(h, self)
+        if self.m5b_route_intake:
+            # M5-B route/intake comparison; only hashed when switched on, so every OFF state keeps its existing hash.
+            from game.economy.route_intake import hash_update as _ri_hash
+
+            _ri_hash(h, self)
         if self.m5c_delivery:
             # M5-C delivery settlement; only hashed when switched on, so every OFF state keeps its existing hash.
             from game.economy.delivery_settlement import hash_update as _delivery_hash

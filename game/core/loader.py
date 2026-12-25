@@ -116,6 +116,7 @@ def load_scenario_into_state(
     m5b_settlement: bool | str | None = None,
     m5b_power: bool | None = None,
     m5b_combined: bool | None = None,
+    m5b_route_intake: str | None = None,
     m5c_delivery: bool | None = None,
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
@@ -613,6 +614,11 @@ def load_scenario_into_state(
     from game.economy.delivery_settlement import maybe_enable as _delivery_maybe_enable
 
     _delivery_maybe_enable(state, m5c_delivery, str(raw.get("scenario_id", "")))
+    # ETS-M5B-ROUTE-INTAKE-COMPARE-R1: two experimental supply rules to be compared (OFF unless m5b_route_intake=... or
+    # ETS_M5B_ROUTE_INTAKE=A|B|AB); last, because they are never combined with any setting above
+    from game.economy.route_intake import maybe_enable as _ri_maybe_enable
+
+    _ri_maybe_enable(state, m5b_route_intake, str(raw.get("scenario_id", "")))
     return state
 
 

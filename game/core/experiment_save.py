@@ -108,7 +108,8 @@ def session_context(started: ExperimentContext, core) -> ExperimentContext:
     It switches nothing on in any game; what a loaded game holds comes from its file. Other experiments are as before.
     ETS-M5B-POWER-SAVE-REOPEN-R1: the same for a window that was started with the power rules (2035)."""
     now = context_of(core)
-    if now.opt_in or not started.opt_in or started.kind not in _WINDOW_KINDS:
+    own = started.kind in _WINDOW_KINDS or started.kind.startswith("m5b_route_intake:")  # ETS-M5B-ROUTE-INTAKE-COMPARE-R1
+    if now.opt_in or not started.opt_in or not own:
         return now
     return replace(started, endgame=now.endgame)
 
@@ -120,6 +121,12 @@ def is_endgame_payload(payload: Any) -> bool:
 
 def _state_context_of(core) -> ExperimentContext:
     st = getattr(core, "state", None)
+    route = getattr(st, "m5b_route_intake", None) if st is not None else None
+    if route:
+        # ETS-M5B-ROUTE-INTAKE-COMPARE-R1: opens only the saves of the same scenario, map and rules
+        from game.economy.route_intake import context_kind as _ri_kind
+
+        return ExperimentContext(True, str(route.get("scenario_id", "")), str(st.geo_map_id), _ri_kind(st))
     d = getattr(st, "pol21", None) if st is not None else None
     if not d:
         farm = getattr(st, "m43_farm", None) if st is not None else None
