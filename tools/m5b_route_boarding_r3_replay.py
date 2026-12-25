@@ -23,7 +23,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-GOODS = {47: "food", 48: "grain", 49: "ice", 50: "propellants", 52: "fuel"}
+GOODS = {47: "grain", 48: "food", 49: "ice", 50: "propellants", 52: "fuel"}
 ESSENTIAL = (47, 48, 49, 50, 52, 57, 58)
 
 

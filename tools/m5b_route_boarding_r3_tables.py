@@ -10,6 +10,13 @@ earth.csv    Earth (and all countries) at every horizon: people, employed, livin
              cash, and up to then sales, inputs, wages, taxes, dividends; facilities bankrupt
 pairs.csv    candidate minus B of the same scenario, AI and seed, one row per number of the two tables
 less.csv     every settlement and good whose plants went short of MORE of what they needed than under B (nothing left out)
+falls.csv    every settlement that lost over half its people: the good its plants missed most in the year before the steepest 13 weeks, and why:
+             "store too small": it was filled to 95 % and more, and a full store does not last until the next larger landing;
+             "late after waiting for room": a load on its way had waited for room on a leg and lands 4 weeks or more after the week foreseen when it was
+             sent; "in the store, not bought": half and more of what was missed lay in the store; "on its way or never sent": none of these
+psyche.csv   2035: ice on Psyche in every game: the most its plants needed a week (mean of 20 weeks), the pauses between two windows in which they
+             needed more than a full store holds, and whether over half its people were lost
+histories.csv  2035, AI on: how many of the seeds are different games at all (people of every settlement in every week so far), per rule
 totals.csv   mean of the pairs, how many were better and worse, smallest and largest"""
 
 from __future__ import annotations
@@ -24,7 +31,7 @@ from pathlib import Path
 import numpy as np
 
 HORIZONS, CANDIDATES = (520, 1560, 2600, 3432), ("BS", "BR")
-GOODS = {47: "food", 48: "grain", 49: "ice", 50: "propellants", 51: "lox", 52: "fuel", 53: "g53", 54: "g54", 55: "g55", 56: "g56"}
+GOODS = {47: "grain", 48: "food", 49: "ice", 50: "propellants", 51: "modules", 52: "fuel", 53: "dt_fuel", 54: "fusion_cells", 55: "helium3", 56: "drones"}
 KEY = ("scenario", "ai", "seed", "arm", "weeks")
 MORE_IS_WORSE = ("fall_pct", "died_out", "fell_over_25", "fell_over_50", "missing", "short_weeks", "empty_weeks", "thrown_away", "low_", "waited", "late", "bankrupt", "freight", "lost")
 
@@ -44,18 +51,63 @@ def write(path: Path, rows: list[dict]) -> None:
         w.writerows([{k: f"{v:.7g}" if isinstance(v, (float, np.floating)) else v for k, v in r.items()} for r in rows])
 
 
+def fall_of(m, reg, sup, c, r, R, S, C) -> dict:
+    """The steepest 13 weeks of settlement r and what its plants missed in the 52 weeks up to their end."""
+    line = np.concatenate([[m["pop_start"][r]], reg[:, r, R["pop"]]])
+    t = int(np.convolve(np.maximum(0.0, -np.diff(line)), np.ones(13), "valid").argmax())
+    lo, hi = max(0, t - 39), t + 13
+    x = sup[lo:hi, r, :10]
+    miss = np.maximum(0, x[:, :, S["need"]] - x[:, :, S["got"]]).sum(axis=0)
+    g = int(miss.argmax())
+    out = {"steepest_week": t + 1, "people_before": int(line[t]), "people_after": int(line[t + 13]), "good": GOODS[g + 47] if miss[g] > 0 else "", "missed": miss[g],
+           "missed_pct": 100 * miss[g] / max(1e-9, x[:, g, S["need"]].sum()), "missed_beside_stock_pct": 100 * x[:, g, S["missing_beside_stock"]].sum() / max(1e-9, miss[g])}
+    if miss[g] <= 0:
+        return out | {"why": "no plant missed anything"}
+    s, cap = sup[:, r, g], float(m["stock_max"][r][g])
+    short = lo + int(np.flatnonzero(x[:, g, S["need"]] - x[:, g, S["got"]] > 1e-6)[0])
+    back = s[max(0, short - 104):short + 1, S["stock"]]
+    top = max(0, short - 104) + int(np.flatnonzero(back >= back.max() - 1e-6)[-1])  # the last week it was that full
+    use = float(s[top:short + 1, S["need"]].mean())
+    big = np.flatnonzero(s[short:, S["stored"]] > 0.1 * cap)
+    gap = int(big[0]) + short - top if big.size else 0
+    q = c[(c[:, C["dest"]] == r) & (c[:, C["good"]] == g + 47) & (c[:, C["sent"]] <= short) & ((c[:, C["landed"]] > short) | (c[:, C["landed"]] < 0))]
+    late = q[(q[:, C["wait_room"]] > 0) & (q[:, C["expected"]] >= 0) & (q[:, C["landed"]] - q[:, C["expected"]] >= 4)]
+    lasts = cap / use if use > 0 else 0.0
+    why = ("in the store, not bought" if out["missed_beside_stock_pct"] >= 50 else "late after waiting for room" if late[:, C["qty"]].sum() > 0.1 * cap
+           else "store too small" if cap > 0 and s[top, S["stock"]] >= 0.95 * cap and (gap == 0 or lasts < gap) else "on its way or never sent")
+    return out | {"first_short_week": short + 1, "fullest_week": top + 1, "fullest": s[top, S["stock"]], "store_limit": cap, "need_a_week": use, "full_store_lasts_weeks": lasts,
+                  "weeks_from_fullest_to_next_larger_landing": gap or "none", "on_the_way_then": q[:, C["qty"]].sum(), "of_it_late_after_waiting_for_room": late[:, C["qty"]].sum(), "why": why}
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("runs", type=Path)
     p.add_argument("--out", type=Path, required=True)
     a = p.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    hubs, earth, short = [], [], {}
+    hubs, earth, short, falls, psyche, seen = [], [], {}, [], [], defaultdict(dict)
     for (scenario, ai, seed, arm), z in runs(a.runs):
         m = json.loads(str(z["meta"]))
         W, reg, sup, cty, c = m["window"], z["reg"].astype(np.float64), z["sup"].astype(np.float64), z["cty"].astype(np.float64), z["cargo"].astype(np.float64)
         R, S, C = ({n: i for i, n in enumerate(m[x])} for x in ("REG", "SUP", "CARGO"))
         space, T = np.array(m["space"], bool), reg.shape[0]
+        if scenario == "2035":
+            r = m["regions"].index("asteroid_psyche")
+            line, x = np.concatenate([[m["pop_start"][r]], reg[:, r, R["pop"]]]), sup[:, r, 2]
+            big = np.flatnonzero(x[:, S["stored"]] > 100)
+            pauses = [(int(i), int(j)) for i, j in zip(big, big[1:]) if j - i > 40]
+            use, cap = [float(x[i:j, S["need"]].sum()) for i, j in pauses], float(m["stock_max"][r][2])
+            psyche.append(dict(zip(KEY, (scenario, ai, seed, arm, T))) | {
+                "most_people": int(line.max()), "people_at_the_end": int(line[-1]), "most_needed_a_week": float(np.convolve(x[:, S["need"]], np.ones(20) / 20, "valid").max()),
+                "first_week_need_40": int(np.flatnonzero(x[:, S["need"]] >= 40)[0]) + 1 if (x[:, S["need"]] >= 40).any() else "", "store_limit": cap, "pauses": len(pauses),
+                "middle_pause_weeks": float(np.median([j - i for i, j in pauses])) if pauses else "", "pauses_needing_more_than_a_full_store": sum(u > cap for u in use),
+                "most_needed_in_a_pause": max(use, default=0.0), "fell_over_50": int((1 - line / np.maximum(1, np.maximum.accumulate(line))).max() > 0.5)})
+            if ai == "on":
+                seen[arm][seed] = z["reg"][:, space, R["pop"]]
+        for r in np.flatnonzero(space) if W == 1 else ():
+            line = np.concatenate([[m["pop_start"][r]], reg[:, r, R["pop"]]])
+            if line.max() > 0 and (1 - line / np.maximum(1, np.maximum.accumulate(line))).max() > 0.5:
+                falls.append(dict(zip(KEY, (scenario, ai, seed, arm, T))) | {"settlement": m["regions"][r]} | fall_of(m, reg, sup, c, r, R, S, C))
         for h in HORIZONS:
             t = h // W
             if t > T:
@@ -99,6 +151,7 @@ def main() -> None:
                                 "gdp_all_mean": cty[:t, :, 2].sum(axis=1).mean(), "treasury_all": cty[t - 1, :, 0].sum(), "investment_pool_all": cty[t - 1, :, 1].sum(),
                                 "facility_cash": g[-1, :, R["f_cash"]].sum(), "household_cash": g[-1, :, R["hh_cash"]].sum(), "bankrupt_now": g[-1, :, R["f_bankrupt"]].sum(),
                                 **{n: g[:, :, R[f"f_{k}"]].sum() for n, k in (("sales", "sales"), ("inputs", "inputs"), ("wages", "wages"), ("taxes", "tax"), ("dividends", "dividend"))}})
+    histories = [{"arm": arm, "seeds": len(v), **{f"different_until_{w}": len({x[:w].tobytes() for x in v.values()}) for w in (520, 1040, 1560, 2080, 2600, 3432)}} for arm, v in seen.items()]
     pairs = []
     for name, rows in (("hub", hubs), ("earth", earth)):
         base = {(r["scenario"], r["ai"], r["seed"], r["weeks"], r.get("settlement", "earth")): r for r in rows if r["arm"] == "B"}
@@ -130,7 +183,7 @@ def main() -> None:
         totals.append(dict(zip(("scenario", "ai", "arm", "weeks", "where", "number"), k)) | {
             "pairs": len(d), "B": b.mean(), "candidate": x.mean(), "difference": d.mean(), "more_is": "worse" if bad else "not judged",
             "pairs_more": int((d > eps).sum()), "pairs_less": int((d < -eps).sum()), "pairs_equal": int((np.abs(d) <= eps).sum()), "smallest": d.min(), "largest": d.max()})
-    for n, rows in (("hubs", hubs), ("earth", earth), ("pairs", pairs), ("less", less), ("totals", totals)):
+    for n, rows in (("hubs", hubs), ("earth", earth), ("pairs", pairs), ("less", less), ("falls", falls), ("psyche", psyche), ("histories", histories), ("totals", totals)):
         write(a.out / f"{n}.csv", rows)
         print(n, len(rows))
 

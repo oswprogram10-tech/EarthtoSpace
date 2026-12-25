@@ -24,7 +24,7 @@ from game.economy import inbound_fast as F
 from game.economy import route_intake as R
 
 ROOT = Path(__file__).resolve().parents[1]
-ICE, FUEL, GRAIN, ORE = 49, 52, 48, 40  # the first three go first, ore is any other good
+ICE, FUEL, FOOD, ORE = 49, 52, 48, 40  # the first three go first, ore is any other good
 ORDERS = {"rows": Q.ROWS, "sent": Q.SENT, "ready": Q.READY}
 
 
@@ -87,8 +87,8 @@ def _who(table, order, week):
 
 # ------------------------------------------------------------------------------------------------ made-up cases
 def test_the_case_of_w2906():
-    """Grain sent in 2897 took a low row and went before ice sent in 2855; both orders ask the ice first, the grain then has no room."""
-    loads = [_waiting(92220, GRAIN, 767.2561, 2898), _waiting(91132, ICE, 1000.0, 2856), _waiting(91398, FUEL, 301.5, 2867)]
+    """Packaged food sent in 2897 took a low row and went before ice sent in 2855; both orders ask the ice first, the food then has no room."""
+    loads = [_waiting(92220, FOOD, 767.2561, 2898), _waiting(91132, ICE, 1000.0, 2856), _waiting(91398, FUEL, 301.5, 2867)]
     t = Table(loads, rows=[42, 47, 55])
     assert _who(t, "rows", 2906) == {92220, 91398}
     for order in ("sent", "ready"):
@@ -98,7 +98,7 @@ def test_the_case_of_w2906():
 
 
 def test_a_cargo_that_arrives_now_and_one_that_waits():
-    new = dict(uid=20, good=GRAIN, qty=900.0, eta=100)
+    new = dict(uid=20, good=FOOD, qty=900.0, eta=100)
     old = _waiting(10, ICE, 1000.0, 90)
     for rows in ([0, 1], [1, 0]):
         t = Table([new, old], rows=rows)
@@ -126,7 +126,7 @@ def test_the_classes_and_the_smaller_one_behind_stay_as_they_were():
 
 
 def test_a_closed_window_and_a_blocked_leg_stay_closed():
-    loads = [_waiting(1, ICE, 100.0, 50), _waiting(2, GRAIN, 100.0, 51)]
+    loads = [_waiting(1, ICE, 100.0, 50), _waiting(2, FOOD, 100.0, 51)]
     for order in ORDERS:
         shut = Table(loads, synodic=(1, 100), offset=(0, 50))
         assert shut.play(order, 100, 1) == Table(loads, synodic=(1, 100), offset=(0, 50)).play("rows", 100, 1)
@@ -141,7 +141,7 @@ def _made_up(rng, n=50):
         path = tuple(int(x) for x in rng.integers(0, legs, rng.integers(1, 5)))
         hop = int(rng.integers(0, len(path)))
         wait = int(hop > 0 and rng.random() < 0.6)
-        loads.append(dict(uid=int(uid), good=int(rng.choice([ICE, FUEL, GRAIN, ORE, 41])), qty=float(rng.choice([20, 120, 300]) * (0.4 + 0.6 * rng.random())),
+        loads.append(dict(uid=int(uid), good=int(rng.choice([ICE, FUEL, FOOD, ORE, 41])), qty=float(rng.choice([20, 120, 300]) * (0.4 + 0.6 * rng.random())),
                           path=path, hop=hop, waiting=wait, eta=int(100 - rng.integers(0, 6) if wait else 100 + rng.integers(0, 9))))
     return Table(loads, cap=rng.choice([320.0, 420.0], legs), transit=rng.integers(1, 9, legs), synodic=rng.choice([1, 4, 26], legs),
                  offset=rng.integers(0, 26, legs), rows=rng.permutation(n + 10)[:n].tolist(), size=n + 10)
