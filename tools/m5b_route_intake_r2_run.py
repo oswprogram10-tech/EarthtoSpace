@@ -235,7 +235,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     p.add_argument("--scenario", choices=SCENARIOS, default="2035")
-    p.add_argument("--arm", choices=("OFF", "A", "B", "AB", "P", "BP"), default="OFF")
+    p.add_argument("--arm", choices=("OFF", "A", "B", "AB", "P", "BP", "BS", "BR"), default="OFF")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--ai", choices=("on", "off"), default="on")
     p.add_argument("--weeks", type=int, default=3432)

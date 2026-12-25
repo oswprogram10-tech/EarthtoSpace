@@ -40,6 +40,7 @@ from game.core.indexes import SpatialIndex, build_market_good_csr, lookup_keys
 from game.core.state import SimState
 from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.escrow import dispatch_escrow_cargo_numba
+from game.economy.boarding import order_of  # ETS-M5B-ROUTE-BOARDING-R3 (0 in every other game)
 from game.economy.inbound import goes_first, landing_of, put_in_order, room_when_landing, send_off
 from game.economy.inbound_fast import foresee, line_up, what_fits  # ETS-M5B-ROUTE-INTAKE-R2: the same answers with less work
 from game.economy.logistics import (
@@ -466,6 +467,7 @@ def stage4_clear_markets_and_trade_kernel(
     in_left: np.ndarray,
     in_lead: np.ndarray,
     in_booked: np.ndarray,
+    in_by: int,
 ) -> np.int64:
     """Strictly serial Stage 4 market clearing, physical stockpile isolation, multi-hop logistics & TradeRoutes."""
     # Reset per-tick arrays (preserve edge_capacity_used from Stage 1 multi-hop departures)
@@ -1152,7 +1154,7 @@ def stage4_clear_markets_and_trade_kernel(
                             escrow_waiting_window, escrow_dest_region, edge_transit_weeks, edge_synodic_weeks, edge_window_offset,
                             edge_capacity_max, in_booked, in_first, in_after, in_land,
                             region_stockpile[dest_r, sp_idx], region_stockpile_max[dest_r, sp_idx], in_util[dest_r, sp_idx],
-                            in_other[dest_r, sp_idx], in_made[dest_r, sp_idx], in_site[dest_r, sp_idx], in_left[dest_r, sp_idx],
+                            in_other[dest_r, sp_idx], in_made[dest_r, sp_idx], in_site[dest_r, sp_idx], in_left[dest_r, sp_idx], in_by,
                         )
                         if ship_qty < 1e-6:
                             continue
@@ -1206,7 +1208,7 @@ def stage4_clear_markets_and_trade_kernel(
                                 in_new, in_booked = foresee(
                                     current_week, escrow_status, escrow_cargo_id, escrow_good_id, escrow_eta_week, escrow_edge_id,
                                     escrow_qty, escrow_path_edges, escrow_path_len, escrow_current_hop, escrow_waiting_window,
-                                    edge_transit_weeks, edge_synodic_weeks, edge_window_offset, edge_capacity_max,
+                                    edge_transit_weeks, edge_synodic_weeks, edge_window_offset, edge_capacity_max, in_by,
                                 )
                                 in_land[:] = in_new
                                 line_up(in_land, escrow_dest_region, escrow_good_id, in_first, in_after)
@@ -1771,7 +1773,7 @@ def stage4_clear_markets_and_trade_kernel(
                             escrow_waiting_window, escrow_dest_region, edge_transit_weeks, edge_synodic_weeks, edge_window_offset,
                             edge_capacity_max, in_booked, in_first, in_after, in_land,
                             region_stockpile[dest_r, sp_idx], region_stockpile_max[dest_r, sp_idx], in_util[dest_r, sp_idx],
-                            in_other[dest_r, sp_idx], in_made[dest_r, sp_idx], in_site[dest_r, sp_idx], in_left[dest_r, sp_idx],
+                            in_other[dest_r, sp_idx], in_made[dest_r, sp_idx], in_site[dest_r, sp_idx], in_left[dest_r, sp_idx], in_by,
                         )
                         if qty < 1e-6:
                             continue
@@ -1824,7 +1826,7 @@ def stage4_clear_markets_and_trade_kernel(
                                 in_new, in_booked = foresee(
                                     current_week, escrow_status, escrow_cargo_id, escrow_good_id, escrow_eta_week, escrow_edge_id,
                                     escrow_qty, escrow_path_edges, escrow_path_len, escrow_current_hop, escrow_waiting_window,
-                                    edge_transit_weeks, edge_synodic_weeks, edge_window_offset, edge_capacity_max,
+                                    edge_transit_weeks, edge_synodic_weeks, edge_window_offset, edge_capacity_max, in_by,
                                 )
                                 in_land[:] = in_new
                                 line_up(in_land, escrow_dest_region, escrow_good_id, in_first, in_after)
@@ -2091,5 +2093,6 @@ def stage4_clear_markets_and_trade(
         ahead.left,
         ahead.lead,
         ahead.booked,
+        order_of(state),
     )
     state.escrow_next_cargo_id = int(next_id)

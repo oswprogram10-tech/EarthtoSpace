@@ -14,6 +14,11 @@ ETS-M5B-ROUTE-INTAKE-R2 adds one more rule to be compared, alone and with B, nev
          yet. Same half on top, same limit by the facility's cash, same amounts, same settlement price.
 ``BP``   B and P.
 
+ETS-M5B-ROUTE-BOARDING-R3 adds two orders of boarding to be compared, each with B only (``economy.boarding``):
+
+``BS``   B, and cargo of the same class boards a crowded leg in the order it was sent.
+``BR``   B, and cargo of the same class boards a crowded leg in the order it became ready for that leg.
+
 Windows, travel time, leg capacity, stores, prices, freight, wages, laws, who may buy from whom, who goes first and what a source
 keeps for itself are not changed by either. Nothing is given away: every load is bought from a real store and paid at departure.
 
@@ -41,7 +46,8 @@ log = logging.getLogger(__name__)
 ENV_FLAG = "ETS_M5B_ROUTE_INTAKE"
 MODES = {"A": (True, False), "B": (False, True), "AB": (True, True)}
 PRICE_MODES = {"P": (False, False), "BP": (False, True)}  # with "latest_price": True in the block, which no other block has
-WORDS = (*MODES, *PRICE_MODES)
+BOARDING = {"BS": "sent", "BR": "ready"}  # B with "boarding": that word in the block, which no other block has
+WORDS = (*MODES, *PRICE_MODES, *BOARDING)
 SCENARIOS = {"scenario_1836": 1836, "scenario_1957": 1957, "scenario_2035": 2035}
 RULES_VERSION = 1
 
@@ -103,6 +109,9 @@ def mode_in(block: Any) -> str:
     if not isinstance(block, dict) or type(block.get("prestock")) is not bool or type(block.get("inbound")) is not bool \
             or block.get("latest_price", True) is not True:
         return ""
+    if "boarding" in block:
+        plain_b = not block["prestock"] and block["inbound"] and "latest_price" not in block
+        return next((m for m, v in BOARDING.items() if plain_b and v == block["boarding"]), "")
     modes = PRICE_MODES if "latest_price" in block else MODES
     return next((m for m, v in modes.items() if v == (block["prestock"], block["inbound"])), "")
 
@@ -111,7 +120,9 @@ def status_text(state) -> str:
     """The notice for the region panel; empty when OFF."""
     what = {"A": "닫힌 운송 창 앞 유료 선비축", "B": "도착할 때의 빈자리만큼만 발송",
             "AB": "닫힌 운송 창 앞 유료 선비축 + 도착할 때의 빈자리만큼만 발송", "P": "주문 예치금을 최신 확정 가격으로 계산",
-            "BP": "도착할 때의 빈자리만큼만 발송 + 주문 예치금을 최신 확정 가격으로 계산"}.get(mode_of(state), "")
+            "BP": "도착할 때의 빈자리만큼만 발송 + 주문 예치금을 최신 확정 가격으로 계산",
+            "BS": "도착할 때의 빈자리만큼만 발송 + 같은 급 화물은 보낸 순서로 탑승",
+            "BR": "도착할 때의 빈자리만큼만 발송 + 같은 급 화물은 그 구간에 준비된 순서로 탑승"}.get(mode_of(state), "")
     return f"[시험] {what}" if what else ""
 
 
@@ -132,9 +143,10 @@ def maybe_enable(state, requested: str | None, scenario_id: str) -> None:
             raise RouteIntakeError(why)
         log.warning("%s ignored: %s", ENV_FLAG, why)
         return
-    prestock, inbound = (MODES | PRICE_MODES)[mode]
+    prestock, inbound = (MODES | PRICE_MODES | dict.fromkeys(BOARDING, MODES["B"]))[mode]
     state.m5b_route_intake = {"version": RULES_VERSION, "scenario_id": scenario_id, "prestock": prestock, "inbound": inbound,
-                              **({"latest_price": True} if mode in PRICE_MODES else {})}
+                              **({"latest_price": True} if mode in PRICE_MODES else {}),
+                              **({"boarding": BOARDING[mode]} if mode in BOARDING else {})}
 
 
 # ------------------------------------------------------------------------------------------------ save, hash
@@ -143,7 +155,7 @@ def errors(state) -> list[str]:
     d = getattr(state, "m5b_route_intake", None)
     if not d:
         return []
-    if not isinstance(d, dict) or set(d) - {"latest_price"} != {"version", "scenario_id", "prestock", "inbound"} \
+    if not isinstance(d, dict) or set(d) - {"latest_price", "boarding"} != {"version", "scenario_id", "prestock", "inbound"} \
             or not _int(d["version"]) or d["version"] != RULES_VERSION or not isinstance(d["scenario_id"], str) or not mode_in(d):
         return [f"{NAME} 블록의 판/규칙 표시가 맞지 않습니다"]
     if SCENARIOS.get(d["scenario_id"]) != int(state.start_year):

@@ -31,7 +31,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from game.core.constants import GOOD_ID_BY_CODE  # noqa: E402
 
-ARMS, HORIZONS = ("OFF", "A", "B", "AB", "P", "BP"), (1300, 2000, 2600, 3432)
+ARMS, HORIZONS = ("OFF", "A", "B", "AB", "P", "BP", "BS", "BR"), (1300, 2000, 2600, 3432)
 PERIODS = ((0, 1300), (1300, 2000), (2000, 2600), (2600, 3432))
 GOODS = {i: c.split(".")[1] for c, i in GOOD_ID_BY_CODE.items()}
 

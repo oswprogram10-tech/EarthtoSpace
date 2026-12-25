@@ -44,6 +44,7 @@ from game.core.constants import (  # noqa: E402
     ESCROW_IN_TRANSIT, LOCAL_HABITATION, LOCAL_OXYGEN, STOCKPILE_COUNT, STOCKPILE_OFFSET, STRATEGIC_MARKET_START, TIER_LIFE_SUPPORT,
 )
 from game.economy import inbound, prestock  # noqa: E402
+from game.economy.inbound_fast import expected  # noqa: E402
 from game.economy.escrow import _phase_penalty_escrow  # noqa: E402
 from game.economy.inbound import WINDOW_CLOSED  # noqa: E402
 
@@ -135,7 +136,7 @@ class Tracer:
             line[C["landed"]] = -1
             line[C["legs"]], line[C["board_0"]] = st.escrow_path_len[i], week
         if new.size:  # the week the cargo rule would land it, asked once every load of the week has left
-            land = inbound.landing_weeks(st)
+            land = expected(st)[0]
             mine = new[self.log[new, 0] == st.escrow_cargo_id[new]]
             self.log[mine, C["expected"]] = land[mine]
         live = st.escrow_status == ESCROW_IN_TRANSIT

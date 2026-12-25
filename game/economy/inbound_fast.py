@@ -25,12 +25,13 @@ from numba import njit
 from game.core.constants import (
     ESCROW_EMPTY, ESCROW_IN_TRANSIT, STOCKPILE_COUNT, STOCKPILE_OFFSET, STRATEGIC_MARKET_END, STRATEGIC_MARKET_START, TIER_LIFE_SUPPORT,
 )
+from game.economy.boarding import ROWS, order_of, weeks_ahead
 from game.economy.inbound import Ahead, _board, _weeks_ahead, landing_of, load_that_fits, room_when_landing
 
 
 @njit(fastmath=False, cache=True)
-def foresee(week, status, cargo_id, good, eta, edge, qty, path, plen, hop, waiting, transit, synodic, offset, cap_max):
-    """``inbound.foresee``, the same two results."""
+def foresee(week, status, cargo_id, good, eta, edge, qty, path, plen, hop, waiting, transit, synodic, offset, cap_max, by=ROWS):
+    """``inbound.foresee``, the same two results; ``by``: the order of boarding (economy.boarding), ROWS in every game but the R3 candidates."""
     out = np.full(status.shape[0], -1, dtype=np.int64)
     at = np.flatnonzero(status == ESCROW_IN_TRANSIT)
     by_id = at[np.argsort(cargo_id[at], kind="mergesort")]
@@ -68,8 +69,12 @@ def foresee(week, status, cargo_id, good, eta, edge, qty, path, plen, hop, waiti
     while True:
         last = week + 1 + weeks
         landed, booked = np.empty(at.size, dtype=np.int64), np.zeros((2, weeks + 2, cap_max.shape[0]), dtype=np.float32)
-        _weeks_ahead(week + 1, last, status[at], good[at], eta[at], edge[at], qty[at], path[at], plen[at], hop[at], waiting[at],
-                     transit, synodic, offset, cap_max, landed, booked)
+        if by == ROWS:
+            _weeks_ahead(week + 1, last, status[at], good[at], eta[at], edge[at], qty[at], path[at], plen[at], hop[at], waiting[at],
+                         transit, synodic, offset, cap_max, landed, booked)
+        else:
+            weeks_ahead(by, week + 1, last, status[at], cargo_id[at], good[at], eta[at], edge[at], qty[at], path[at], plen[at], hop[at],
+                        waiting[at], transit, synodic, offset, cap_max, landed, booked)
         if not ((landed > last) & (stuck == 0)).any():
             break
         weeks *= 2
@@ -94,7 +99,7 @@ def line_up(land, dest, good, first, after):
 
 @njit(fastmath=False, cache=True)
 def what_fits(load, dest, gid, week, hops, plen, status, cargo_id, good, eta, edge, qty, path, path_len, hop, waiting, dests,
-              transit, synodic, offset, cap_max, booked, first, after, land, stock, cap, util, other, made, site, left):
+              transit, synodic, offset, cap_max, booked, first, after, land, stock, cap, util, other, made, site, left, by=ROWS):
     """``inbound.what_fits`` word for word; ``foresee`` and ``line_up`` are the ones above."""
     sp = gid - STOCKPILE_OFFSET
     load = load_that_fits(load, week, hops, plen, transit, synodic, offset, cap_max, booked, gid, first[dest, sp], after, land,
@@ -123,7 +128,7 @@ def what_fits(load, dest, gid, week, hops, plen, status, cargo_id, good, eta, ed
     first, after = np.empty_like(first), np.empty_like(after)
     for _ in range(landing_of(load, gid, week, hops, plen, transit, synodic, offset, cap_max, booked) - week + 1):
         qty[row] = load
-        lands, _booked = foresee(week, status, cargo_id, good, eta, edge, qty, path, path_len, hop, waiting, transit, synodic, offset, cap_max)
+        lands, _booked = foresee(week, status, cargo_id, good, eta, edge, qty, path, path_len, hop, waiting, transit, synodic, offset, cap_max, by)
         at = int(lands[row])
         if at < 0:
             return 0.0
@@ -187,12 +192,18 @@ def weekly_use(state) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, n
     return util, other, made, site, left
 
 
+def expected(state) -> tuple[np.ndarray, np.ndarray]:
+    """``foresee`` for the state, in the order of boarding of this game."""
+    st = state
+    return foresee(int(st.current_week), st.escrow_status, st.escrow_cargo_id, st.escrow_good_id, st.escrow_eta_week, st.escrow_edge_id,
+                   st.escrow_qty, st.escrow_path_edges, st.escrow_path_len, st.escrow_current_hop, st.escrow_waiting_window,
+                   st.edge_transit_weeks, st.edge_synodic_weeks, st.edge_window_offset, st.edge_capacity_max, order_of(st))
+
+
 def look_ahead(state) -> Ahead:
     """``inbound.look_ahead``, the same tables. Reads the state, changes nothing."""
     st = state
-    land, booked = foresee(int(st.current_week), st.escrow_status, st.escrow_cargo_id, st.escrow_good_id, st.escrow_eta_week, st.escrow_edge_id,
-                           st.escrow_qty, st.escrow_path_edges, st.escrow_path_len, st.escrow_current_hop, st.escrow_waiting_window,
-                           st.edge_transit_weeks, st.edge_synodic_weeks, st.edge_window_offset, st.edge_capacity_max)
+    land, booked = expected(st)
     n_r = int(st.region_id.shape[0])
     first, after = np.empty((n_r, STOCKPILE_COUNT), dtype=np.int64), np.empty(land.shape[0], dtype=np.int64)
     line_up(land, st.escrow_dest_region, st.escrow_good_id, first, after)

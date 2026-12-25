@@ -378,7 +378,7 @@ class SimState:
     m5b_power: dict = field(default_factory=dict)
     # ETS-M5B-ROUTE-INTAKE-COMPARE-R1 two experimental supply rules to be compared (game.economy.route_intake). Empty dict =
     # OFF (the default): nothing computed, saved or hashed. ON only by an explicit choice at the start of a game
-    # (m5b_route_intake="A" | "B" | "AB" | "P" | "BP", ETS_M5B_ROUTE_INTAKE); saved only inside its own envelope.
+    # (m5b_route_intake="A" | "B" | "AB" | "P" | "BP" | "BS" | "BR", ETS_M5B_ROUTE_INTAKE); saved only inside its own envelope.
     m5b_route_intake: dict = field(default_factory=dict)
     # ETS-M5C-D04-SETTLEMENT-A public payment for delivered oxygen/water by contract (game.economy.delivery_settlement).
     # Empty dict = OFF (the default): nothing computed, saved or hashed. ON only by an explicit choice at the start of a

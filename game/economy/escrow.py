@@ -309,9 +309,17 @@ def stage1_clear_escrows(state: SimState) -> np.ndarray:
     state.edge_capacity_used.fill(0.0)
     n_escrows = state.escrow_status.shape[0]
     ready_flags = np.zeros(n_escrows, dtype=np.int8)
-    _stage1_advance_multihop_and_mark(
+    rule, by = _stage1_advance_multihop_and_mark, ()
+    who = (state.escrow_status,)
+    if state.m5b_route_intake:  # ETS-M5B-ROUTE-BOARDING-R3 (OFF by default): the same rule, the table gone through in another order
+        from game.economy import boarding
+
+        if boarding.order_of(state) != boarding.ROWS:
+            rule, by, who = boarding.advance, (boarding.order_of(state),), (state.escrow_status, state.escrow_cargo_id)
+    rule(
+        *by,
         state.current_week,
-        state.escrow_status,
+        *who,
         state.escrow_good_id,
         state.escrow_eta_week,
         state.escrow_edge_id,
