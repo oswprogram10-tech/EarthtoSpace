@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-B 베누 현금·기술자 배분 4조건 비교 R1(2026-12-25, 별도 비교 브랜치 `claude/m5b-bennu-cash-staffing-compare-r1`, main #83 `7f7f2ba` 위, 채택·PR·병합·공식 해시 갱신 없음): **ETS-M5B-BENNU-CASH-STAFFING-COMPARE-R1 — 기본 / 기술자 배분만(0669) / 현금 규칙만 / 결합을 `ETS_M5B_STAFFING_CASH`(기본 꺼짐, 저장 형식 5207)로 비교. 제품 판정은 셋 다 HOLD.** 배분만은 베누가 더 일찍 죽고(AI OFF 1,869→1,515주) 추가 시드 2·7에서는 1,300주 전에도 멸종하므로 **0669 단독 채택 반대**. 결합은 베누에 가장 좋다(서로 다른 11판에서 1,300주 10% 초과 감소 0건, 3,432주 멸종 1건). 남음: ① 세레스·프시케는 돈이 아니라 약 110주 운송 공백과 창고 상한 2,500 때문에 무너짐 ② 생활수준은 모든 조건에서 바닥(물건 부족) ③ 현금 규칙은 1957 AI ON에서 고용 −5%·배당 +17% ④ main 자체가 AI ON 777에서 2,776–3,284주에 7개 거점을 잃음. 독립 Windows 검수 전, 실제 화면·EXE 미검증. 보고서 `docs/m5b_bennu_cash_staffing_compare_r1_report.md`, 원자료 `docs/raw/m5b_staffing_cash_compare_r1/`.
+
 M5-D Engine 1.0 자전 표시 다시 열기 수정(2026-12-24, 별도 기술 브랜치 `m5d/engine1-spin-reopen-init-fix`, main `ea4b917` 위, P1과 독립): **"자전 표시"를 켠 채 탐색을 닫고 다시 열면 새 페이지가 버튼 켬 상태를 되살리는 순간 `_set_spin`이 아직 없는 `self.gl`을 불러 `widget.py:372 AttributeError`가 나던 것(#76부터)을 고침: 버튼 초기 켬 상태를 신호 연결 전에 넣음(`widget.py`만)**. main에서 새 시험 4 실패→5 통과, 실제 GL(xvfb) 다시 열기 슬롯 예외 2→0, 빠른 전체 6,887 통과·0 실패. 기본 꺼짐·권리·자전 수치·저장 무변경. Windows WGL·EXE **미검증**. 보고서 `docs/m5d_engine1_spin_reopen_fix_report.md`.
 
 M5-B 전력 시험 저장 다시 열기 R1(2026-12-24, 별도 후보): **ETS-M5B-POWER-SAVE-REOPEN-R1 — 전력 규칙 시험으로 시작한 창에서 일반 저장을 연 뒤 자기 시험 저장을 다시 열지 못하던 것과, 시험 게임이 일반 저장을 덮어쓰던 것을 고침**(브랜치 `m5b/experiment-save-reopen-r1`, main #78 `ea4b917` 위, PR·병합 없음, 보고서 `docs/m5b_experiment_save_reopen_r1_report.md`). 저장 형식·규칙·기본 꺼짐은 그대로. 다른 시험 설정은 전과 같음. Windows 실제 화면 미검증.
