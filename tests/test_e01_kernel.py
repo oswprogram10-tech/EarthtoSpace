@@ -1,0 +1,396 @@
+"""ETS-20-E01: the engine core on its own. Nothing of EarthtoSpace is needed or used here."""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import threading
+import types
+from pathlib import Path
+
+import msgpack
+import numpy as np
+import pytest
+
+from game.kernel import KERNEL_API
+from game.kernel.blocks import BlockSet, StateBlock
+from game.kernel.canon import canonical_json, plain_data_error
+from game.kernel.catalog import Catalog, Catalogs, Definition, Schema
+from game.kernel.clock import StageClock, summary
+from game.kernel.errors import RecordError, RegistrationError, WriteDenied
+from game.kernel.guard import WriteGuard
+from game.kernel.ids import next_after, row_of, uids_from_ids
+from game.kernel.jobs import Job, run_jobs, waves
+from game.kernel.migrate import check_steps, migrate
+from game.kernel.modules import EventSpec, HostFacts, ModuleSet, ModuleSpec, OrderSpec, StepSpec, field_error, owned_by
+from game.kernel.orders import UNKNOWN_ORDER, OrderDesk, OrderSheet
+from game.kernel.packs import spec_of
+from game.kernel.records import freeze, new_record, record_errors
+from game.kernel.rng import keyed_float64, keyed_uint64, splitmix64_next
+from game.kernel.saves import RepeatedKey, SaveDesk, SaveKind, top_level_marks, unpack_strict
+from game.kernel.week import WeekPlan, WeekStep
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_the_core_runs_with_the_rest_of_the_game_blocked():
+    """Not a look at the source: every other ``game`` package, the windows and the 3D library cannot be imported here."""
+    code = """
+import sys, pkgutil, importlib
+class Wall:
+    def find_spec(self, name, path=None, target=None):
+        top = name.split(".")
+        if top[0] in ("PySide6", "moderngl", "build", "endgame") or (top[0] == "game" and len(top) > 1 and top[1] != "kernel"):
+            raise ImportError("blocked: " + name)
+sys.meta_path.insert(0, Wall())
+import game.kernel
+for m in pkgutil.iter_modules(game.kernel.__path__):
+    importlib.import_module("game.kernel." + m.name)
+print(sorted(m for m in sys.modules if m.startswith("game") and not m.startswith("game.kernel")))
+"""
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert r.stdout.strip() == "['game']"
+
+
+# --- randomness, numbers, bytes -------------------------------------------------------------------
+
+def test_splitmix64_gives_the_published_numbers():
+    state, seen = np.uint64(1234567), []
+    for _ in range(5):
+        state, value = splitmix64_next(state)
+        seen.append(int(value))
+    assert seen == [6457827717110365317, 3203168211198807973, 9817491932198370423, 4593380528125082431, 16408922859458223821]
+
+
+def test_keyed_draws_depend_on_the_key_alone():
+    a = keyed_uint64(42, 7, "society.households", 3)
+    for other in ((42, 7, "society.households", 4), (42, 8, "society.households", 3), (43, 7, "society.households", 3),
+                  (42, 7, "society.households", "3")):
+        assert keyed_uint64(*other) != a
+    assert a == 957199198159684353  # pinned: a changed draw changes every game that used it
+    draws = [keyed_float64(1, i) for i in range(2000)]
+    assert 0.0 <= min(draws) and max(draws) < 1.0 and abs(sum(draws) / 2000 - 0.5) < 0.03
+
+
+def test_permanent_numbers():
+    assert uids_from_ids([7, 3, 9]).tolist() == [7, 3, 9]
+    assert uids_from_ids([7, 7, 9]).tolist() == [1, 2, 3]
+    assert next_after(np.array([4, 9])) == 10 and next_after(np.array([4, 9]), 50) == 50 and next_after(np.array([], dtype=int)) == 1
+    uids = np.array([5, 8, 8, 2])
+    assert (row_of(uids, 2), row_of(uids, 8), row_of(uids, 1)) == (3, -1, -1)
+
+
+def test_one_byte_form_for_one_value():
+    assert canonical_json({"b": 1, "a": [1.5, None, "한"]}) == '{"a":[1.5,null,"한"],"b":1}'.encode()
+    with pytest.raises(ValueError):
+        canonical_json({"a": float("nan")})
+
+
+@pytest.mark.parametrize("value,where", [({"a": (1, 2)}, "data.a"), ({1: 2}, "data"), ({"a": [float("inf")]}, "data.a[0]"),
+                                         ({"a": 2**63}, "data.a"), ({"a": np.int64(1)}, "data.a"), ({"a": {"b": {1}}}, "data.a.b")])
+def test_only_what_a_save_returns_unchanged_may_be_kept(value, where):
+    assert plain_data_error(value).startswith(where + ":")
+    assert plain_data_error({"a": [1, 2.5, "x", None, True, {"b": []}]}) == ""
+
+
+def test_time_summary_uses_measured_values():
+    s = summary(range(1, 101), budget_ms=95)
+    assert (s["n"], s["mean"], s["p50"], s["p95"], s["p99"], s["max"], s["over_budget"]) == (100, 50.5, 50, 95, 99, 100, 5)
+    assert summary([]) == {"n": 0}
+
+
+# --- the week -------------------------------------------------------------------------------------
+
+def _steps(log, *names, **conditions):
+    return [WeekStep(n, lambda host, tick, n=n: log.append(n), conditions.get(n.replace(".", "_"))) for n in names]
+
+
+def test_the_week_runs_in_the_written_order_whatever_the_registration_order():
+    log: list = []
+    stages = (("one", ("a.x", "b.x")), ("two", ("c.x",)))
+    steps = _steps(log, "c.x", "a.x", "b.x")
+    extra = [("a.x", s) for s in _steps(log, "z.mod", "k.mod")] + [("c.x", s) for s in _steps(log, "m.mod")]
+    for more in (extra, extra[::-1]):
+        plan = WeekPlan.build(stages, steps, more)
+        assert plan.ids == ("a.x", "k.mod", "z.mod", "b.x", "c.x", "m.mod")
+    clock = StageClock()
+    plan.run(None, None, clock)
+    assert log == list(plan.ids) and list(clock.stage_ms) == ["one", "two"]
+
+
+def test_a_stage_without_a_step_that_ran_leaves_no_time():
+    log: list = []
+    plan = WeekPlan.build((("one", ("a.x",)), ("two", ("b.x",)), ("three", ("c.x",))),
+                          _steps(log, "a.x", "b.x", "c.x", b_x=lambda host, tick: False))
+    clock, seen = StageClock(), []
+    plan.run(None, None, clock, spy=lambda sid, done: seen.append((sid, done)))
+    assert log == ["a.x", "c.x"] and list(clock.stage_ms) == ["one", "three"]
+    assert seen == [("a.x", False), ("a.x", True), ("c.x", False), ("c.x", True)]
+
+
+@pytest.mark.parametrize("stages,names,extra,why", [
+    ((("one", ("a.x", "a.x")),), ("a.x",), (), "placed twice"), ((("one", ("a.x", "b.x")),), ("a.x",), (), "no function"),
+    ((("one", ("a.x",)),), ("a.x", "b.x"), (), "no place"), ((("one", ("a.x",)),), ("a.x", "a.x"), (), "registered twice"),
+    ((("one", ("a.x",)),), ("a.x",), (("q.x", "m.x"),), "no step 'q.x'"),
+    ((("one", ("a.x",)),), ("a.x",), (("a.x", "a.x"),), "registered twice")])
+def test_a_step_can_neither_be_lost_nor_doubled(stages, names, extra, why):
+    with pytest.raises(RegistrationError, match=why):
+        WeekPlan.build(stages, _steps([], *names), [(after, _steps([], n)[0]) for after, n in extra])
+
+
+# --- orders ---------------------------------------------------------------------------------------
+
+def test_one_desk_for_every_order():
+    class Move:
+        pass
+
+    class Jump(Move):
+        pass
+
+    class Alien:
+        pass
+
+    desk = OrderDesk([(Move, lambda sheet, o: sheet.done(o))])
+    sheet, orders = OrderSheet(), [Move(), Alien(), Jump(), Move()]
+    desk.run(orders, sheet, admit=lambda o: "CLOSED" if o is orders[3] else None)
+    assert sheet.applied == [orders[0], orders[2]]
+    assert sheet.rejections == [(orders[1], UNKNOWN_ORDER), (orders[3], "CLOSED")]
+    with pytest.raises(RegistrationError):
+        OrderDesk([(Move, print), (Move, print)])
+
+
+# --- state blocks ---------------------------------------------------------------------------------
+
+def _block(name, order=None):
+    rules = types.SimpleNamespace(
+        encode=lambda st: dict(getattr(st, name)), decode=lambda raw, st: {"n": raw["n"] + 0},
+        errors=lambda st: ["bad"] if getattr(st, name).get("n") == 13 else [],
+        hash_update=lambda h, st: h.append((name, getattr(st, name)["n"])))
+    return StateBlock(f"test.{name}", name, lambda: rules, f"블록 {name}", money=lambda st: float(getattr(st, name)["n"]),
+                      goods=lambda st: [(2, 1.0)], views={f"view_{name}": lambda st: getattr(st, name)["n"]})
+
+
+def test_a_block_that_is_off_leaves_no_trace_and_the_order_is_fixed():
+    blocks = BlockSet((_block("b"), _block("a")))
+    off, on = types.SimpleNamespace(a={}, b={}), types.SimpleNamespace(a={"n": 1}, b={"n": 2})
+    h: list = []
+    blocks.hash_update(h, off)
+    assert h == [] and not blocks.any_on(off) and blocks.encode("a", off) is None and blocks.views(off) == {}
+    assert blocks.add_money(5.0, off) == 5.0 and blocks.errors(off) == []
+    blocks.hash_update(h, on)
+    totals = [0.0] * 3
+    blocks.add_goods(totals, on)
+    assert h == [("b", 2), ("a", 1)] and blocks.add_money(5.0, on) == 8.0 and totals == [0.0, 0.0, 2.0]
+    assert blocks.views(on) == {"view_b": 2, "view_a": 1} and [b.id for b in blocks.active(on)] == ["test.b", "test.a"]
+    back = types.SimpleNamespace(a={}, b={})
+    blocks.decode_into(back, {"a": blocks.encode("a", on), "b": blocks.encode("b", on)}, ValueError)
+    assert (back.a, back.b) == (on.a, on.b)
+    with pytest.raises(ValueError, match="블록 a 저장 블록이 손상되었습니다"):
+        blocks.decode_into(back, {"a": {"x": 1}}, ValueError)
+    with pytest.raises(RegistrationError):
+        BlockSet((_block("a"), _block("a")))
+
+
+# --- saves ----------------------------------------------------------------------------------------
+
+def _kind(name, **more):
+    return SaveKind(id=name, is_payload=lambda p: isinstance(p, dict) and p.get("tag") == name, unwrap=lambda env, ctx: (env["in"], {}),
+                    find_player=lambda st, rec: 0, wanted=lambda core: name in core, wrap=lambda core, p: {"tag": name, "in": p},
+                    owns=frozenset({f"block_{name}"}), **more)
+
+
+def test_the_first_envelope_a_game_wants_is_written_and_only_its_own_opens_it():
+    a, b = _kind("a"), _kind("b")
+    desk = SaveDesk(write_order=(b, a), strict_order=(), read_order=(a, b), plain=())
+    assert desk.wrap({"a", "b"}, {"x": 1}) == {"tag": "b", "in": {"x": 1}} and desk.wrap(set(), {"x": 1}) == {"x": 1}
+    assert desk.kind_of({"tag": "a"}) is a and desk.kind_of({"x": 1}) is None and desk.kind_of([1]) is None
+    with pytest.raises(RegistrationError, match="nothing opens"):
+        SaveDesk(write_order=(a,), strict_order=(), read_order=(), plain=())
+
+
+def test_a_key_twice_in_a_file_is_never_dropped_in_silence():
+    raw = b"\x82" + msgpack.packb("tag") + msgpack.packb(1) + msgpack.packb("tag") + msgpack.packb(2)
+    assert msgpack.unpackb(raw) == {"tag": 2}  # what an ordinary decoding makes of it
+    assert top_level_marks(raw, ("tag",)) == [("tag", 1), ("tag", 2)]
+    with pytest.raises(RepeatedKey):
+        unpack_strict(raw)
+    good = msgpack.packb({"a": {"b": [1, {"c": 2}]}})
+    assert unpack_strict(good) == msgpack.unpackb(good) and top_level_marks(b"\xc1", ("a",)) == []
+
+
+# --- versions and records -------------------------------------------------------------------------
+
+def test_old_data_is_brought_up_to_date_step_by_step_and_never_half():
+    steps = {1: lambda d: {"b": d["a"]}, 2: lambda d: {**d, "c": 1 // d["b"]}}
+    old = {"a": 1}
+    assert migrate(old, 1, 3, steps, "m") == {"b": 1, "c": 1} and old == {"a": 1}
+    for have, data, why in ((4, {}, "새로운 판"), (0, {}, "방법이 없습니다"), (1, {"a": 0}, "옮기지 못했습니다")):
+        with pytest.raises(RecordError, match=why):
+            migrate(data, have, 3, steps, "m")
+    with pytest.raises(RegistrationError, match="gap"):
+        check_steps({1: dict}, 3, "m")
+
+
+def test_the_shape_of_a_record_is_checked_before_a_module_sees_it():
+    good = {"a.b": {**new_record(1, {"x": [1]}), "accounts": {"fund": 1.0}, "stock": {"47": 2.0}}}
+    assert record_errors(good) == [] == record_errors({})
+    for part in ({"version": 0}, {"accounts": {"fund": -1.0}}, {"accounts": {"fund": 1}}, {"stock": {"047": 1.0}},
+                 {"stock": {"x": 1.0}}, {"data": []}, {"data": {"a": (1,)}}, {"more": 1}):
+        assert record_errors({"a.b": {**good["a.b"], **part}}), part
+    assert record_errors([1])
+    view = freeze({"a": [1, {"b": 2}]})
+    with pytest.raises(TypeError):
+        view["a"][1]["b"] = 3
+
+
+# --- who may write what ---------------------------------------------------------------------------
+
+def _state():
+    return types.SimpleNamespace(a=np.zeros(3), b=np.zeros(3), n=1, names=["x"], notes={"k": [1]})
+
+
+def test_a_module_step_changes_only_what_was_declared():
+    st = _state()
+    with WriteGuard(st, frozenset({"a"}), "m"):
+        st.a[0] = 5.0
+    assert st.a[0] == 5.0 and st.b.flags.writeable
+    for bad in (lambda: st.b.__setitem__(0, 1.0), lambda: setattr(st, "n", 2), lambda: st.names.append("y"),
+                lambda: st.notes["k"].append(2), lambda: setattr(st, "b", np.ones(3)), lambda: setattr(st, "new", 1),
+                lambda: setattr(st, "a", np.zeros(4)), lambda: st.b.setflags(write=True)):
+        with pytest.raises(WriteDenied, match="m: "):
+            with WriteGuard(st, frozenset({"a"}), "m"):
+                bad()
+        assert st.b.tolist() == [0.0] * 3 and st.n == 1 and st.a.shape == (3,) and not hasattr(st, "new") and st.b.flags.writeable
+    guard = WriteGuard(st, frozenset(), "m")
+    with guard:
+        with guard.unlocked("b"):
+            st.b[1] = 7.0
+        assert not st.b.flags.writeable
+    assert st.b[1] == 7.0
+
+
+# --- definitions and modules ----------------------------------------------------------------------
+
+GOODS = Catalog(Schema("good", {"price": float}, {"local": bool}), [Definition("good", "grain", {"price": 1.0}, number=1)],
+                aliases={"wheat": "grain"})
+HOST = HostFacts(steps=frozenset({"market.clear"}), fields=frozenset({"a", "cash"}), ledgers=frozenset({"cash"}),
+                 permissions=frozenset({"perm.build"}), catalogs=Catalogs.of(GOODS))
+
+
+def test_definitions_keep_their_ids():
+    more = GOODS.plus([Definition("good", "bread", {"price": 2.0}, "my.mod", number=2)])
+    assert [d.id for d in more] == ["bread", "grain"] and more["wheat"] is more["grain"] and len(GOODS) == 1
+    assert [d.id for d in more.without("my.mod")] == ["grain"]
+    for bad in (Definition("good", "grain", {"price": 1.0}), Definition("good", "rye", {"price": 1.0}, number=1),
+                Definition("good", "rye", {}), Definition("good", "rye", {"price": True}), Definition("good", "a b", {"price": 1.0}),
+                Definition("good", "rye", {"price": 1.0, "colour": 1}), Definition("good", "wheat", {"price": 1.0}),
+                Definition("law", "rye", {"price": 1.0}), Definition("good", "rye", {"price": 1.0}, schema=2)):
+        with pytest.raises(RegistrationError):
+            GOODS.plus([bad])
+
+
+def test_a_definition_of_an_older_schema_is_brought_up_to_date():
+    schema = Schema("good", {"price": float, "unit": str}, version=2, steps={1: lambda d: {**d, "unit": "t"}})
+    c = Catalog(schema, [Definition("good", "grain", {"price": 1.0}, schema=1)])
+    assert dict(c["grain"].data) == {"price": 1.0, "unit": "t"} and c["grain"].schema == 2
+
+
+def _mod(mid, **more):
+    return ModuleSpec(id=mid, version=more.pop("version", 1), title=mid, **more)
+
+
+def test_modules_are_ordered_by_need_and_never_by_registration():
+    a, b, c = _mod("x.a", requires=("x.c",)), _mod("x.b"), _mod("x.c")
+    for order in ((a, b, c), (c, b, a), (b, a, c)):
+        assert [s.id for s in ModuleSet(order, HOST)] == ["x.b", "x.c", "x.a"]
+    full = ModuleSet((a, b, c), HOST)
+    assert [s.id for s in full.without("x.b")] == ["x.c", "x.a"] and "x.b" in full
+    with pytest.raises(RegistrationError, match="requires"):
+        full.without("x.c")
+
+
+def test_a_module_brings_and_needs_definitions():
+    bread = owned_by("x.a", Definition("good", "bread", {"price": 2.0}))
+    both = ModuleSet((_mod("x.a", provides=bread), _mod("x.b", needs=("good:bread", "good:wheat"))), HOST)
+    assert "good:bread" in both.catalogs and "good:bread" not in HOST.catalogs
+    with pytest.raises(RegistrationError, match="do not exist"):
+        both.without("x.a")
+
+
+_ORDER = OrderSpec("go", {"n": int}, lambda *a: None, lambda *a: None)
+
+
+@pytest.mark.parametrize("specs,why", [
+    ((_mod("x.a"), _mod("x.a")), "twice"), ((_mod("A"),), "area.name"), ((_mod("x.a", kernel_api=KERNEL_API + 1),), "kernel API"),
+    ((_mod("x.a", requires=("x.b",)), _mod("x.b", requires=("x.a",))), "circle"), ((_mod("x.a", requires=("x.q",)),), "requires"),
+    ((_mod("x.a", conflicts=("x.b",)), _mod("x.b")), "together"), ((_mod("x.a", writes=frozenset({"zzz"})),), "unknown state"),
+    ((_mod("x.a", writes=frozenset({"cash"})),), "ledger"), ((_mod("x.a", steps=(StepSpec("s", "nowhere", print),)),), "unknown week step"),
+    ((_mod("x.a", orders=(_ORDER, _ORDER)),), "an order twice"),
+    ((_mod("x.a", orders=(OrderSpec("go", {}, print, print, "perm.x"),)),), "unknown permission"),
+    ((_mod("x.a", orders=(OrderSpec("go", {"n": list}, print, print),)),), "are not int"),
+    ((_mod("x.a", events=(EventSpec("OTHER_THING", {}),)),), "X_A_"), ((_mod("x.a", events=(EventSpec("X_A_GO", {"week": int}),)),), "filled in"),
+    ((_mod("x.a", version=3, migrations={1: dict}),), "gap"), ((_mod("x.a", provides=(Definition("good", "b", {"price": 1.0}),)),), "owner")])
+def test_a_module_that_does_not_fit_is_refused_before_a_game_starts(specs, why):
+    with pytest.raises(RegistrationError, match=why):
+        ModuleSet(specs, HOST)
+
+
+def test_order_fields_are_taken_as_they_are():
+    fields = {"n": int, "x": float, "s": str, "b": bool}
+    assert field_error(fields, {"n": 1, "x": 2, "s": "a", "b": True}) == ""
+    for bad in ({"n": True, "x": 2.0, "s": "a", "b": True}, {"n": 1, "x": float("nan"), "s": "a", "b": True},
+                {"n": 1, "x": 2.0, "s": "a"}, {"n": 1, "x": 2.0, "s": "a", "b": True, "z": 1}, {"n": 1.0, "x": 2.0, "s": "a", "b": True}):
+        assert field_error(fields, bad)
+
+
+def test_a_data_pack_can_only_bring_definitions():
+    raw = {"pack": "ets.pack", "pack_version": 1, "id": "mod.bread", "version": 1, "title": "빵", "kernel_api": KERNEL_API,
+           "definitions": [{"kind": "good", "id": "bread", "data": {"price": 2.0}}]}
+    spec = spec_of(raw)
+    assert "good:bread" in ModuleSet((spec,), HOST).catalogs and not (spec.steps or spec.orders or spec.writes or spec.start)
+    for bad in ({**raw, "steps": ["os.system"]}, {**raw, "pack_version": 2}, {**raw, "requires": [1]}, {**raw, "title": 5}, [],
+                {k: v for k, v in raw.items() if k != "id"}, {**raw, "definitions": [{"kind": "good", "id": "x", "data": {}, "run": "x"}]}):
+        with pytest.raises(RegistrationError):
+            spec_of(bad)
+
+
+# --- independent work -----------------------------------------------------------------------------
+
+def test_jobs_give_one_result_for_any_number_of_threads():
+    gate = threading.Barrier(2, timeout=30)
+
+    def slow(name, factor):
+        def work(inputs):
+            gate.wait()  # both jobs of the wave are really under way at once
+            return {name: inputs["x"] * factor}
+        return work
+
+    def jobs(first, second):
+        return [Job("b", frozenset({"x"}), frozenset({"b"}), second), Job("a", frozenset({"x"}), frozenset({"a"}), first),
+                Job("c", frozenset({"a", "b"}), frozenset({"c"}), lambda i: {"c": i["a"] - i["b"]})]
+
+    plain = {"x": np.arange(5.0)}
+    run_jobs(jobs(lambda i: {"a": i["x"] * 2}, lambda i: {"b": i["x"] * 3}), plain)
+    threaded = {"x": np.arange(5.0)}
+    run_jobs(jobs(slow("a", 2), slow("b", 3)), threaded, workers=2)
+    assert list(plain) == list(threaded) == ["x", "a", "b", "c"]
+    assert all(np.array_equal(plain[k], threaded[k]) for k in plain) and plain["c"].tolist() == [0.0, -1.0, -2.0, -3.0, -4.0]
+
+
+def test_jobs_cannot_touch_what_they_did_not_name():
+    def job(work, reads=("x",), writes=("y",), jid="j"):
+        return Job(jid, frozenset(reads), frozenset(writes), work)
+
+    store = {"x": np.zeros(2)}
+    with pytest.raises(ValueError, match="read-only"):
+        run_jobs([job(lambda i: i["x"].__setitem__(0, 1.0) or {"y": 1})], store)
+    with pytest.raises(WriteDenied):
+        run_jobs([job(lambda i: {"y": 1, "z": 2})], store)
+    with pytest.raises(KeyError):
+        run_jobs([job(lambda i: {"y": i["hidden"]})], store)
+    assert list(store) == ["x"] and store["x"].tolist() == [0.0, 0.0]
+    with pytest.raises(RegistrationError, match="both write"):
+        waves([job(dict, jid="a"), job(dict, jid="b")])
+    with pytest.raises(RegistrationError, match="wait for each other"):
+        waves([job(dict, ("b",), ("a",), "a"), job(dict, ("a",), ("b",), "b")])
