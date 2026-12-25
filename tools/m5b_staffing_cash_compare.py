@@ -17,9 +17,10 @@ Written (numpy, one file per run):
 Balances checked every week: all money (start + minted - burned = end), all 66 goods, every facility's books (cash before +
 sales - wages - tax - dividend = cash after) and the household cash of every region (named flows = change).
 
-Why a facility was short, two different things that look the same on the screen:
-* ``units_no_cash``   not ordered because the cash left after the coming wages did not pay for it (stage 3), or ordered and in
-  the store but the money set aside did not cover this week's price (stage 4): a lack of PURCHASING POWER;
+Why a facility was short, different things that look the same on the screen:
+* ``units_no_cash``   either never ordered (``need`` - ``ordered``) because the cash left after the coming wages did not pay for it
+  (stage 3): a lack of PURCHASING POWER; or ordered and in the store, but the money set aside at last week's price ran out at
+  this week's price (stage 4), which also happens to a facility with plenty of cash. The summary tool reports the two apart;
 * ``units_no_stock``  ordered, paid for, not there: a real lack of GOODS.
 """
 

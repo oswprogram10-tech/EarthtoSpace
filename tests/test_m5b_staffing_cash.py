@@ -29,6 +29,7 @@ from game.population.qualifications import stage8_qualifications_and_hiring
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import m5b_staffing_cash_compare as cmp  # noqa: E402
+import m5b_staffing_cash_summary as summary  # noqa: E402
 
 S2035 = ROOT / "data" / "scenario_2035.json"
 MODES = ("staffing", "cash", "both")
@@ -58,7 +59,9 @@ def _bare_hash(core) -> str:
 
 
 # ------------------------------------------------------------------------------------------------ OFF = main
-# (scenario, AI, weeks) -> state hash, save sha256, save bytes; seed 1000, measured on an untouched checkout of main 7f7f2ba (Linux)
+# (scenario, AI, weeks) -> state hash, save sha256, save bytes; seed 1000, measured on an untouched checkout of main 7f7f2ba (Linux).
+# Long runs of main itself differ between Linux and Windows in the last bits, so other systems use the frozen kernels below.
+LINUX = pytest.mark.skipif(sys.platform != "linux", reason="measured on Linux; test_off_is_main_with_its_own_kernels covers this system")
 MAIN = {("scenario_2035", True, 60): ("dae429d4ce5a55d5", "390e387dc7837be9", 58719),
         ("scenario_2035", False, 60): ("2e17ee50f50c0dd6", "53656515a737bb99", 57275),
         ("scenario_1957", True, 60): ("d823323247e53301", "16ef9778a116dbff", 30051),
@@ -66,6 +69,7 @@ MAIN = {("scenario_2035", True, 60): ("dae429d4ce5a55d5", "390e387dc7837be9", 58
         ("m1_scenario", False, 60): ("8c1462758a9e62b8", "c872520c71b5a737", 10168)}
 
 
+@LINUX
 @pytest.mark.parametrize("case", MAIN, ids=lambda c: f"{c[0]}-{'ai' if c[1] else 'noai'}")
 def test_off_is_the_default_and_is_main_bit_for_bit(case, monkeypatch, tmp_path):
     monkeypatch.delenv(sc.ENV_FLAG, raising=False)
@@ -77,10 +81,27 @@ def test_off_is_the_default_and_is_main_bit_for_bit(case, monkeypatch, tmp_path)
     assert (core.get_state_hash()[:16], hashlib.sha256(data).hexdigest()[:16], len(data)) == MAIN[case]
 
 
+@pytest.mark.parametrize("case", MAIN, ids=lambda c: f"{c[0]}-{'ai' if c[1] else 'noai'}")
+def test_off_is_main_with_its_own_kernels(case, monkeypatch):
+    """On any system: the same game with main's two kernels put back ends in the same state."""
+    from game.population import qualifications as Q
+    from tests import old_kernels_7f7f2ba as old
+
+    scenario, ai, weeks = case
+    now = _run(_core("", 1000, scenario), weeks, ai).get_state_hash()
+    used = []
+    monkeypatch.setattr(accounting, "_stage7_compute_pnl_parallel", lambda *a: used.append(a[-1]) or old._stage7_compute_pnl_parallel(*a[:-1]))
+    monkeypatch.setattr(Q, "stage8_qualifications_and_hiring_kernel",
+                        lambda *a: used.append(a[-1]) or old.stage8_qualifications_and_hiring_kernel(*a[:-1]))
+    assert _run(_core("", 1000, scenario), weeks, ai).get_state_hash() == now
+    assert used == [0] * (2 * weeks)  # both were really used, and the game asked for the experiment OFF every week
+
+
 # week 260, all AI, seed 42: made by separate copies of the code during the first study. "staffing" is candidate 0669c2a itself.
 ARMS_W260 = {"": "a2f277598b34d27b", "staffing": "c0aeccde8d9a435f", "cash": "ae8747039b7793ba", "both": "8bdee43d1e36c897"}
 
 
+@LINUX
 @pytest.mark.parametrize("mode", ARMS_W260)
 def test_each_arm_is_the_separately_built_version_of_its_rule(mode):
     assert _bare_hash(_run(_core(mode), 260)) == ARMS_W260[mode]
@@ -316,6 +337,23 @@ def test_no_money_and_no_goods_are_told_apart():
     assert need > 0 and cash == 0.0 and stock == pytest.approx(need)
 
 
+def test_the_summary_tells_poverty_a_price_jump_and_an_empty_store_apart():
+    fx = {n: i for i, n in enumerate(cmp.FAC)}
+
+    def week(**k):
+        return np.array([[k.get(n, 0.0) for n in cmp.FAC]])
+
+    assert summary.split(week(need=8, ordered=2, received=2, units_no_cash=6), fx) == (6.0, 0.0, 0.0)
+    assert summary.split(week(need=8, ordered=8, received=3, units_no_cash=5), fx) == (0.0, 5.0, 0.0)
+    assert summary.split(week(need=8, ordered=8, received=3, units_no_stock=5), fx) == (0.0, 0.0, 5.0)
+
+
+def test_the_fall_is_measured_from_the_settlements_own_peak():
+    assert summary.fall(np.array([110.0, 200.0, 50.0, 300.0]), 100.0, 4) == (0.75, 3)
+    assert summary.fall(np.array([110.0, 200.0, 50.0, 300.0]), 100.0, 2) == (0.0, 0)
+    assert summary.fall(np.array([90.0]), 100.0, 1) == (pytest.approx(0.1), 1)  # the start counts as a peak
+
+
 # ------------------------------------------------------------------------------------------------ the long runs
 def _drop(mode: str, seed: int, ai: bool, weeks: int) -> dict[str, float]:
     """Each settlement's largest fall from its own earlier peak."""
@@ -339,10 +377,17 @@ def test_1300_weeks_without_ai_the_check_sees_the_defect_and_its_repair():
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("mode", ["staffing", "both"])
-@pytest.mark.parametrize("seed", [42, 777, 1000])
+@pytest.mark.parametrize("mode,seed", [("staffing", 42), ("staffing", 777), ("staffing", 1000), ("both", 42), ("both", 777), ("both", 1000),
+                                       ("both", 2), ("both", 7)])
 def test_1300_weeks_with_ai_every_settlement_stays(mode, seed):
     assert max(_drop(mode, seed, True, 1300).values()) < 0.10
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("seed", [2, 7])
+def test_1300_weeks_staffing_alone_loses_bennu_on_other_seeds(seed):
+    """Seeds 42 / 777 / 1000 do not show it: candidate 0669c2a loses Bennu at week 1,088 (seed 2) and 1,238 (seed 7)."""
+    assert _drop("staffing", seed, True, 1300)["neo_bennu"] == 1.0
 
 
 @pytest.mark.slow
