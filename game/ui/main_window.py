@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from game.content.scenarios import DEFAULT_FILE
 from game.core.state_diff import StateDiff
 from game.renderer.picking import VIEW_LAYER_EARTH, VIEW_LAYER_ORBIT, VIEW_LAYER_SOLAR
 from game.renderer.viewport import (
@@ -78,7 +79,7 @@ class MainWindow(QMainWindow):
 
     def __init__(
         self,
-        scenario_path: str | Path = "data/scenario_2035.json",
+        scenario_path: str | Path = DEFAULT_FILE,
         player_country_id: int = 0,
         start_worker: bool = True,
         enable_m3: bool | None = None,

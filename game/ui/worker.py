@@ -11,6 +11,7 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from game.ai import evaluate_all_ai_countries
+from game.content.scenarios import DEFAULT_FILE
 from game.core.commands import (
     AckJournalCommand,
     BuildModuleCommand,
@@ -98,7 +99,7 @@ class SimWorker(QThread):
 
     def __init__(
         self,
-        scenario_path: str | Path = "data/scenario_2035.json",
+        scenario_path: str | Path = DEFAULT_FILE,
         player_country_id: int = 0,
         enable_m3: bool | None = None,
         parent=None,

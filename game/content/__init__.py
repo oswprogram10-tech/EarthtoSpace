@@ -9,4 +9,5 @@ the game's behaviour.
     starts     which settings a new game can be started with, in the order they are switched on
     week       the weekly tick, step by step
     orders     which function handles which order
+    scenarios  the scenarios a new game can be started from
 """
