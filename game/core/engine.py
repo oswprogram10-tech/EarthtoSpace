@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
 import numpy as np
 import os
@@ -14,7 +14,10 @@ import numba
 
 from game.content import orders as _orders
 from game.content.orders.sheet import WeekOrders
-from game.core.commands import country_order_ranks, Command, sort_commands
+from game.content.week import Week, week_plan
+from game.core import eras as _eras
+from game.core import layout as _layout
+from game.core.commands import Command, country_order_ranks, sort_commands
 from game.core.constants import (
     ESCROW_DELIVERED,
     ESCROW_IN_TRANSIT,
@@ -28,37 +31,25 @@ from game.core.loader import load_scenario_into_state
 from game.core.rng import splitmix64_next
 from game.core.snapshot import StateSnapshot
 from game.core.state import SimState
-from game.economy.accounting import stage7_accounting_and_dividends, stage7_public_spending, stage7_recirculate_savings
+from game.economy.accounting import (
+    stage7_accounting_and_dividends,
+    stage7_public_spending,
+    stage7_recirculate_savings,
+)
 from game.economy.construction import ConstructionQueue
 from game.economy.escrow import stage1_clear_escrows, stage6_release_reserved_cash
+from game.economy.farm_pilot import owner_change_events
+from game.economy.income_v2 import stage7_public_payroll
 from game.economy.infrastructure import stage2_tiered_infrastructure
 from game.economy.market import stage4_clear_markets_and_trade
 from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
-from game.economy import delivery_settlement as _delivery
-from game.economy import farm_pilot as _farm
-from game.economy.farm_pilot import owner_change_events
-from game.economy import relief_pilot as _relief
-from game.history import civil_journal as _journal
-from game.history import resource_discovery as _resources
-from game.diplomacy import customs_union as _customs
-from game.diplomacy import peace_civil as _peace
-from game.diplomacy import treaties as _treaties
-from game.politics.independence import update_independence_week
-from game.politics.interest_groups import update_interest_groups_week
-from game.politics.laws import advance_laws_week
-from game.population.baskets import stage3_compute_pop_orders
-from game.economy.income_v2 import stage7_public_payroll
-from game.population import income_ledger as _income
+from game.kernel.clock import StageClock
+from game.kernel.week import WeekStep
 from game.population import movement_ledger as _moves
-from game.core import eras as _eras
-from game.core import layout as _layout
+from game.population.baskets import stage3_compute_pop_orders
 from game.population.lifecycle import stage6_life_support_judgment, stage8_pops_lifecycle
-from game.space.leases import advance_leases_week
-from game.space.missions import advance_missions_week
 from game.space import arcadia_flow as _arcadia
-from game.space import settlement as _settle
-from game.space.tech import advance_research_week, advance_research_week_legacy, clear_invalid_active_research
 
 # TODO(balance): weight of the newest week in country_fiscal_balance_avg (~26-week memory).
 FISCAL_BALANCE_AVG_ALPHA = 1.0 / 26.0
@@ -300,6 +291,8 @@ class SimulationCore:
         self.construction = ConstructionQueue()
         self.last_tick_ms: float = 0.0
         self.last_stage_ms: dict[str, float] = {}  # M4-0: per-stage wall time of the last tick
+        self.week_plan = WEEK_PLAN
+        self.step_spy: Callable[[str, bool], None] | None = None  # measuring tools only (tools/writer_ledger.py)
         self.load_warnings: list[str] = []  # set by persistence.load_simulation (D01/D02)
         # M4-1-REGION-EDIT-01: the engine does not know who plays. The UI tells it every tick; region split /
         # rename commands are only honoured for this country (-1 = nobody, every such command is refused).
@@ -470,276 +463,18 @@ class SimulationCore:
         self.step_week_with_metrics()
 
     def step_week_with_metrics(self) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
-        """Execute one full 8-stage weekly tick and return (produced, consumed, lost) maps."""
-        import time
+        """Execute one full 8-stage weekly tick and return (produced, consumed, lost) maps.
 
-        t0 = time.perf_counter()
-        _now = time.perf_counter
+        What runs, and in which order: ``game.content.week.STAGES``.
+        """
+        clock = StageClock()
         # Thread-local in Numba: set on whichever thread runs the tick (the GUI uses a worker thread).
         numba.set_num_threads(sim_thread_count())
-        marks: list[tuple[str, float]] = []  # M4-0 stage profile: (stage, end time); state is not touched
+        self.week_plan.run(self, Week(), clock, self.step_spy)
+        self.last_tick_ms = clock.total_ms
+        self.last_stage_ms = clock.stage_ms
+
         st = self.state
-        st.tick_goods_produced.fill(0.0)
-        st.tick_goods_consumed.fill(0.0)
-        st.tick_goods_lost.fill(0.0)
-        st.tick_money_minted = 0.0
-        st.tick_money_burned = 0.0
-        self.last_week_events = []
-
-        treasury_before = st.country_treasury.copy()
-        # B2-FIX-02 N01: a pop model 2 state always enters the tick in the canonical layout (rows in UID
-        # order), so no result depends on where a row happens to be stored. No-op for the legacy model.
-        _layout.canonicalize(st)
-        # B2: this week's population movement ledger (actual head-count changes, design 8.3.31); an audit
-        # record on the state object, never saved or hashed. Commands (region splits) already move people.
-        _moves.begin(st, int(st.current_week))
-        self.apply_pending_commands()
-        if st.m43_farm:
-            # ETS-M43-C owner check after the commands, before stage 3 orders and stage 5 production
-            self.last_week_events.extend(_farm.reconcile_owners(st))
-        treaty_waiver = treaty_waived = treaty_charged = None
-        customs = None
-        if st.m44_treaty:
-            # ETS-M44-A calendar after this week's treaty commands, before any market: scheduled entry into force
-            # and end. The duty waiver of the treaties in force this week goes to stage 4 below.
-            self.last_week_events.extend(_treaties.advance_week_start(st))
-            treaty_waiver = _treaties.export_waiver_matrix(st)
-            treaty_waived = np.zeros(treaty_waiver.shape, dtype=np.float64)
-            treaty_charged = np.zeros(treaty_waiver.shape, dtype=np.float64)
-            # ETS-M44 peace agreements (only once one has been proposed): this week's civil contracts, once
-            self.last_week_events.extend(_peace.advance_week(st))
-            # ETS-M44 customs unions (only once one has been proposed): calendar, then this week's union markets
-            self.last_week_events.extend(_customs.advance_week_start(st))
-            customs = _customs.market_arrays(st)
-        relief_pre = None
-        if st.m45_relief:
-            # ETS-M45 relief pilot: the scheduled disaster and the jurisdiction check, after this week's commands
-            self.last_week_events.extend(_relief.week_start(st))
-            relief_pre = _relief.pre_arrivals(st)
-        if st.m5c_delivery:
-            _delivery.week_start(st)  # ETS-M5C-D04-SETTLEMENT-A: reservations (a ceiling; no money moves)
-        self._update_country_construction_capacity()
-        # Operating balance baseline: after command deposits (construction, missions, laws)
-        treasury_ops_start = st.country_treasury.copy()
-        marks.append(("commands_capacity", _now()))
-
-        flow = self.arcadia_flow  # ETS-M5B-ARCADIA-R1 (None = OFF: nothing runs)
-        if flow is not None:
-            flow.before_arrivals(st)
-        # Stage 1: Inbound logistics & escrow clearance
-        s1_flags = stage1_clear_escrows(st)
-        if flow is not None:
-            flow.after_arrivals(st)
-        if customs is not None:
-            # customs composition of the cargo that arrived (or was lost): free-circulation arrivals by market, good
-            _customs.take_arrivals(st, s1_flags, customs)
-        if relief_pre is not None:
-            # ETS-M45: relief cargo the escrow delivered (seller paid once) or lost (buyer refunded) this week
-            self.last_week_events.extend(_relief.take_arrivals(st, s1_flags, relief_pre))
-        marks.append(("s1_escrow", _now()))
-
-        # Stage 2: 4-tier infrastructure & thermal allocation
-        stage2_tiered_infrastructure(st)
-        if flow is not None:
-            flow.after_infrastructure(st)
-        marks.append(("s2_infrastructure", _now()))
-
-        # Stage 3: Pre-verified building cash reservation + pop 8-basket orders & construction material orders
-        stage3_aggregate_orders(st)
-        stage3_compute_pop_orders(st)
-        (
-            cproj_market,
-            cproj_good_ids,
-            cproj_order_qty,
-            cproj_alloc_qty,
-            cproj_escrow_cash,
-            prep_meta,
-        ) = self.construction.prepare_orders(st)
-        if st.m45_relief:
-            # ETS-M45: relief cargo is not part of the stricken region's normal inventory position (existing rule)
-            self.last_week_events.extend(_relief.after_orders(st))
-        marks.append(("s3_orders", _now()))
-
-        # Stage 4: Strictly serial market clearing, strategic reorders & TradeRoutes
-        stage4_clear_markets_and_trade(
-            st,
-            cproj_market,
-            cproj_good_ids,
-            cproj_order_qty,
-            cproj_alloc_qty,
-            cproj_escrow_cash,
-            export_waiver=treaty_waiver,
-            waived_duty_out=treaty_waived,
-            charged_duty_out=treaty_charged,
-            customs=customs[0] if customs is not None else None,
-        )
-        if treaty_waived is not None:
-            # ETS-M44-A: one source, the cargo that actually departed in this week's settlement. The implementation
-            # ledger books the waived duty once per treaty and week; the same week's charged/waived duty by country
-            # pair is kept as the measured record the treaty screen and the AI read (never the planned volumes).
-            self.last_week_events.extend(_treaties.record_week(st, treaty_charged, treaty_waived))
-        if customs is not None:
-            self.last_week_events.extend(_customs.record_week(st, customs))
-        if st.m45_relief:
-            # ETS-M45: after the normal market used its share (essential demand, shared transport capacity), ship the
-            # relief order from real surplus over leftover capacity, then give the relief stock to unmet need
-            self.last_week_events.extend(_relief.after_market(st))
-        if flow is not None:
-            flow.after_market(st)
-        marks.append(("s4_market_trade", _now()))
-
-        # Stage 5: Actual-input-constrained production finalization
-        if st.m5c_delivery:
-            _delivery.before_production(st)
-        stage5_finalize_production(st)
-        if st.m5c_delivery:
-            _delivery.after_production(st)
-        if flow is not None:
-            flow.after_production(st)
-        self._update_country_construction_capacity()
-        marks.append(("s5_production_capacity", _now()))
-
-        # Stage 6: Life-support O2/H2O draw + unspent reservedCash release
-        stage6_life_support_judgment(st)
-        stage6_release_reserved_cash(st)
-        if st.m5c_delivery:
-            # ETS-M5C-D04-SETTLEMENT-A: what the residents just received, by contract, once, before stage 7 closes the books
-            self.last_week_events.extend(_delivery.settle(st))
-
-        # Advance queued construction projects using actual Stage 4 allocations, capacity & stockpiles
-        treasury_pre_constr = st.country_treasury.copy()
-        self._advance_construction_queue(cproj_good_ids, cproj_alloc_qty, cproj_escrow_cash, prep_meta)
-        constr_delta = st.country_treasury - treasury_pre_constr
-        if flow is not None:
-            flow.after_life_support(st)
-        marks.append(("s6_life_support_construction", _now()))
-
-        # Stage 7: PnL, wages, taxes, single-owner dividends & 30% investmentPool
-        pop_v2 = int(st.pop_model_version) == 2
-        if pop_v2:
-            _income.begin(st, int(st.current_week))  # B2 income ledger (pop model 2 only)
-        stage7_accounting_and_dividends(st)
-        if pop_v2:
-            # Stage 7c (B2): public payroll of bureaucrats, soldiers, academics and clergy, from the treasury
-            stage7_public_payroll(st)
-        # Stage 7a: idle pop savings and investment-pool overflow return to the treasury (HANDOFF §2 #17)
-        stage7_recirculate_savings(st)
-        self._update_fiscal_balance_avg(st.country_treasury - treasury_ops_start - constr_delta)
-        # Stage 7b: government transfers keep money circulating back to pops (HANDOFF §2 #1)
-        stage7_public_spending(st)
-        if pop_v2:
-            # B2-FIX-03: the income ledger audits stage 7 only; its end balances are taken here, before stage 8
-            # moves people, cash and rows (that span is the movement ledger's)
-            _income.close(st)
-        marks.append(("s7_accounting", _now()))
-
-        # Stage 8: Pop SoL/wealth/demographics/turmoil + qualification hiring
-        stage8_pops_lifecycle(st)
-        if st.m5b_settlement:
-            # ETS-M5B settlement test (ON only): passenger groups land, then take their next leg over capacity this
-            # week's market left on that leg (after stage 8, so no row appears or shrinks mid-tick; OFF: nothing runs)
-            # R2: first the oxygen/water plant gets the fewest qualified residents it needs (test base only)
-            self.last_week_events.extend(_settle.prioritize_life_support(st))
-            # R3: then the habitation modules, never at the cost of oxygen/water (test base only)
-            self.last_week_events.extend(_settle.prioritize_habitation(st))
-            self.last_week_events.extend(_settle.advance_week(st))
-        marks.append(("s8_pops", _now()))
-
-        if st.pol21:
-            # M4-2.1B (experimental, OFF by default): this tick's movement ledger -> region x profession ideology
-            # buckets -> frozen inputs -> 4-week staggered spread -> interest-group aggregates (design 8.3.31
-            # order). Runs after the real stage 8; the stage order itself is unchanged.
-            from game.politics import pol21 as _pol21
-
-            self.last_week_events.extend(_pol21.step_week(st))
-            if "bills" in st.pol21:
-                # M4-2.1C bills: deliberation / vote / implementation on this week's interest groups
-                from game.politics import bills as _bills
-
-                self.last_week_events.extend(_bills.advance_week(st))
-            if "civil" in st.pol21:
-                # ETS-M44-CIVIL-TRANSITION: amendments, then movements, on this week's interest groups
-                from game.politics import civil_transition as _civil
-
-                self.last_week_events.extend(_civil.advance_week(st))
-            marks.append(("pol21", _now()))
-
-        # Update country fiscal tracking & active research progress
-        # D01: research that breaks the rule (e.g. restored from an old save) stops before it can progress.
-        for c_id, t_idx, reason in clear_invalid_active_research(st):
-            self.last_week_events.append(
-                {"type": "TECH_RESEARCH_CANCELLED", "country_id": c_id, "tech_idx": t_idx, "reason": reason}
-            )
-        for c in range(st.country_id.shape[0]):
-            t_prev = float(treasury_before[c]) if c < treasury_before.shape[0] else float(st.country_treasury[c])
-            net_d = float(st.country_treasury[c] - t_prev)
-            st.country_net_balance[c] = net_d
-            st.country_weekly_expense[c] = max(0.0, -net_d)
-        if not (st.m2_space_enabled or st.m3_space_race_enabled):
-            advance_research_week_legacy(st)  # M1 path, kept apart from the M2/M3 rules below
-
-        if st.m2_space_enabled or st.m3_space_race_enabled:
-            completed_techs = advance_research_week(st)
-            for c_id, t_id in completed_techs:
-                self.last_week_events.append({"type": "TECH", "country_id": c_id, "tech_id": t_id})
-            mission_outcomes = advance_missions_week(st)
-            for out in mission_outcomes:
-                self.last_week_events.append({"type": "MISSION", **out})
-            lease_events = advance_leases_week(st)
-            for le in lease_events:
-                self.last_week_events.append(le)
-        if st.m43_farm:
-            # ETS-M43-C pilot research: same weekly innovation gain as a runtime tech (OFF: nothing runs)
-            self.last_week_events.extend(_farm.advance_week(st))
-        if st.m5a_journal:
-            # ETS-M5A civilian journal: read the persisted research ownership after this week's research step; a
-            # pending entry whose condition is now met is recorded once with this week (OFF: nothing runs)
-            self.last_week_events.extend(_journal.advance_week(st))
-
-        if st.m2_politics_enabled or st.m3_politics_enabled:
-            update_interest_groups_week(st)
-            enacted_laws = advance_laws_week(st)
-            for c_id, l_id in enacted_laws:
-                self.last_week_events.append({"type": "LAW", "country_id": c_id, "law_id": l_id})
-
-        if st.m3_independence_enabled:
-            ind_events = update_independence_week(st)
-            for ie in ind_events:
-                self.record_owner_change(ie)
-        if st.m43_farm:
-            # ETS-M43-C owner check after the weekly independence step (the release itself already restores)
-            self.last_week_events.extend(_farm.reconcile_owners(st))
-
-        # B2-FIX-02 N01: a re-used empty pop row took a new UID mid-array; leave the tick canonical too, so
-        # the AI, the UI and a save between ticks all see the same layout (ledgers are rewritten with it).
-        _layout.canonicalize(st)
-        if flow is not None:
-            flow.end_week(st)
-        # Advance deterministic RNG state and week counter
-        new_rng, _ = splitmix64_next(np.uint64(st.rng_state))
-        st.rng_state = int(new_rng)
-        st.current_week += 1
-        if self.era_calendar:
-            self.last_week_events.extend(_eras.advance_era(st))
-        if st.m46_resources:
-            # ETS-M46 resource discovery: after the week counter moved, each eligible hidden deposit is checked once per
-            # game year entered; reads no RNG stream and changes nothing but its own block (OFF: nothing runs)
-            self.last_week_events.extend(_resources.advance_week(st))
-        if self.endgame is not None:
-            # ETS-M5C-ENDGAME-2100-A: reads the finished week; writes only the record (OFF: nothing runs)
-            from endgame.settlement import observe as _endgame_observe
-
-            self.endgame = _endgame_observe(self.endgame, st)
-        t_end = _now()
-        marks.append(("research_space_politics", t_end))
-        self.last_tick_ms = (t_end - t0) * 1000.0
-        prev = t0
-        stage_ms: dict[str, float] = {}
-        for name, t_mark in marks:
-            stage_ms[name] = (t_mark - prev) * 1000.0
-            prev = t_mark
-        self.last_stage_ms = stage_ms
-
         produced = {GOOD_CODE_BY_ID[i]: float(st.tick_goods_produced[i]) for i in range(GOOD_COUNT)}
         consumed = {GOOD_CODE_BY_ID[i]: float(st.tick_goods_consumed[i]) for i in range(GOOD_COUNT)}
         lost = {GOOD_CODE_BY_ID[i]: float(st.tick_goods_lost[i]) for i in range(GOOD_COUNT)}
@@ -749,3 +484,162 @@ class SimulationCore:
         """Execute one full 8-stage tick and return (minted, burned)."""
         self.step_week()
         return float(self.state.tick_money_minted), float(self.state.tick_money_burned)
+
+
+# --- the frame of the week and its eight stages (the order is in game.content.week.STAGES) ------------------------------------
+# The stage functions are looked up in this module when a step runs, so measuring tools and tests can wrap them here.
+
+def _open_week(core: SimulationCore, week: Week) -> None:
+    st = core.state
+    st.tick_goods_produced.fill(0.0)
+    st.tick_goods_consumed.fill(0.0)
+    st.tick_goods_lost.fill(0.0)
+    st.tick_money_minted = 0.0
+    st.tick_money_burned = 0.0
+    core.last_week_events = []
+    week.treasury_start = st.country_treasury.copy()
+    # B2-FIX-02 N01: a pop model 2 state always enters the tick in the canonical layout (rows in UID
+    # order), so no result depends on where a row happens to be stored. No-op for the legacy model.
+    _layout.canonicalize(st)
+    # B2: this week's population movement ledger (actual head-count changes, design 8.3.31); an audit
+    # record on the state object, never saved or hashed. Commands (region splits) already move people.
+    _moves.begin(st, int(st.current_week))
+
+
+def _apply_orders(core: SimulationCore, week: Week) -> None:
+    core.apply_pending_commands()
+
+
+def _capacity_after_orders(core: SimulationCore, week: Week) -> None:
+    core._update_country_construction_capacity()
+    # Operating balance baseline: after command deposits (construction, missions, laws)
+    week.treasury_after_orders = core.state.country_treasury.copy()
+
+
+def _stage1(core: SimulationCore, week: Week) -> None:
+    """Inbound logistics & escrow clearance."""
+    week.lost_and_landed = stage1_clear_escrows(core.state)
+
+
+def _stage2(core: SimulationCore, week: Week) -> None:
+    """4-tier infrastructure & thermal allocation."""
+    stage2_tiered_infrastructure(core.state)
+
+
+def _stage3(core: SimulationCore, week: Week) -> None:
+    """Pre-verified building cash reservation + pop 8-basket orders & construction material orders."""
+    stage3_aggregate_orders(core.state)
+    stage3_compute_pop_orders(core.state)
+    week.projects = core.construction.prepare_orders(core.state)
+
+
+def _stage4(core: SimulationCore, week: Week) -> None:
+    """Strictly serial market clearing, strategic reorders & TradeRoutes."""
+    market, good_ids, order_qty, alloc_qty, escrow_cash, _meta = week.projects
+    stage4_clear_markets_and_trade(
+        core.state,
+        market,
+        good_ids,
+        order_qty,
+        alloc_qty,
+        escrow_cash,
+        export_waiver=week.waiver,
+        waived_duty_out=week.duty_waived,
+        charged_duty_out=week.duty_charged,
+        customs=week.customs[0] if week.customs is not None else None,
+    )
+
+
+def _stage5(core: SimulationCore, week: Week) -> None:
+    """Actual-input-constrained production finalization."""
+    stage5_finalize_production(core.state)
+
+
+def _capacity_after_production(core: SimulationCore, week: Week) -> None:
+    core._update_country_construction_capacity()
+
+
+def _stage6(core: SimulationCore, week: Week) -> None:
+    """Life-support O2/H2O draw + unspent reservedCash release."""
+    stage6_life_support_judgment(core.state)
+    stage6_release_reserved_cash(core.state)
+
+
+def _stage6_construction(core: SimulationCore, week: Week) -> None:
+    """Advance queued construction projects using actual Stage 4 allocations, capacity & stockpiles."""
+    before = core.state.country_treasury.copy()
+    _market, good_ids, _order_qty, alloc_qty, escrow_cash, meta = week.projects
+    core._advance_construction_queue(good_ids, alloc_qty, escrow_cash, meta)
+    week.construction_paid = core.state.country_treasury - before
+
+
+def _stage7(core: SimulationCore, week: Week) -> None:
+    """PnL, wages, taxes, single-owner dividends & 30% investmentPool."""
+    stage7_accounting_and_dividends(core.state)
+
+
+def _stage7_payroll(core: SimulationCore, week: Week) -> None:
+    """Stage 7c (B2): public payroll of bureaucrats, soldiers, academics and clergy, from the treasury."""
+    stage7_public_payroll(core.state)
+
+
+def _stage7_recirculation(core: SimulationCore, week: Week) -> None:
+    """Stage 7a: idle pop savings and investment-pool overflow return to the treasury (HANDOFF §2 #17)."""
+    stage7_recirculate_savings(core.state)
+    core._update_fiscal_balance_avg(core.state.country_treasury - week.treasury_after_orders - week.construction_paid)
+
+
+def _stage7_spending(core: SimulationCore, week: Week) -> None:
+    """Stage 7b: government transfers keep money circulating back to pops (HANDOFF §2 #1)."""
+    stage7_public_spending(core.state)
+
+
+def _stage8(core: SimulationCore, week: Week) -> None:
+    """Pop SoL/wealth/demographics/turmoil + qualification hiring."""
+    stage8_pops_lifecycle(core.state)
+
+
+def _close_layout(core: SimulationCore, week: Week) -> None:
+    """B2-FIX-02 N01: a re-used empty pop row took a new UID mid-array; leave the tick canonical too, so the AI, the UI and a save
+    between ticks all see the same layout (ledgers are rewritten with it)."""
+    _layout.canonicalize(core.state)
+
+
+def _next_week(core: SimulationCore, week: Week) -> None:
+    """Advance deterministic RNG state and week counter."""
+    st = core.state
+    new_rng, _ = splitmix64_next(np.uint64(st.rng_state))
+    st.rng_state = int(new_rng)
+    st.current_week += 1
+
+
+def _endgame_record(core: SimulationCore, week: Week) -> None:
+    """ETS-M5C-ENDGAME-2100-A: reads the finished week; writes only the record (OFF: nothing runs)."""
+    if core.endgame is not None:
+        from endgame.settlement import observe as _endgame_observe
+
+        core.endgame = _endgame_observe(core.endgame, core.state)
+
+
+ENGINE_STEPS: tuple[WeekStep, ...] = (
+    WeekStep("frame.open", _open_week),
+    WeekStep("frame.orders", _apply_orders),
+    WeekStep("frame.capacity", _capacity_after_orders),
+    WeekStep("stage1.arrivals", _stage1),
+    WeekStep("stage2.infrastructure", _stage2),
+    WeekStep("stage3.orders", _stage3),
+    WeekStep("stage4.market", _stage4),
+    WeekStep("stage5.production", _stage5),
+    WeekStep("stage5.capacity", _capacity_after_production),
+    WeekStep("stage6.life_support", _stage6),
+    WeekStep("stage6.construction", _stage6_construction),
+    WeekStep("stage7.accounting", _stage7),
+    WeekStep("stage7.public_payroll", _stage7_payroll, lambda core, week: int(core.state.pop_model_version) == 2),
+    WeekStep("stage7.recirculation", _stage7_recirculation),
+    WeekStep("stage7.public_spending", _stage7_spending),
+    WeekStep("stage8.pops", _stage8),
+    WeekStep("frame.layout", _close_layout),
+    WeekStep("frame.next_week", _next_week),
+    WeekStep("endgame.record", _endgame_record, lambda core, week: core.endgame is not None),
+)
+WEEK_PLAN = week_plan(ENGINE_STEPS)

@@ -7,5 +7,6 @@ the game's behaviour.
     blocks     which optional parts the state can carry, in the order of the state hash
     saves      which envelopes exist, in the orders that decide how a file is written and opened
     starts     which settings a new game can be started with, in the order they are switched on
+    week       the weekly tick, step by step
     orders     which function handles which order
 """
