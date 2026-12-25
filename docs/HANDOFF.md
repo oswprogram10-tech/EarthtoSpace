@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-B 운송·입고 계획 비교 R1(2026-12-25, 별도 비교 브랜치): **ETS-M5B-ROUTE-INTAKE-COMPARE-R1 — 유료 선비축(A) / 도착 시점 입고 계획(B) / 결합(AB) 비교, 제품은 모두 HOLD, 채택 없음, 기본 꺼짐**(브랜치 `claude/m5b-route-intake-compare-r1`, main #83 `7f7f2ba` 위, PR·병합 없음, 보고서 `docs/m5b_route_intake_compare_r1_report.md`). 2035 AI 켬 20시드·3,432주에서 크게 무너진 거점(160곳 중) 기본 52 / A 53 / B 14 / AB 12, 버려진 화물 25.5 / 24.4 / 3.1 / 3.2%. 남은 문제: 생활수준은 오르지 않음, 지구 일자리 B −15%·AB −24%, 프시케 얼음 소비가 창고 상한보다 큼, 핵연료가 창고에 있어도 값이 뛰면 시설이 못 삼(기존 규칙). 켜기 `ETS_M5B_ROUTE_INTAKE=A|B|AB`, 전용 저장 형식 5208. Windows·EXE·GPU 화면 미검증.
+
 M5-D Engine 1.0 자전 표시 다시 열기 수정(2026-12-24, 별도 기술 브랜치 `m5d/engine1-spin-reopen-init-fix`, main `ea4b917` 위, P1과 독립): **"자전 표시"를 켠 채 탐색을 닫고 다시 열면 새 페이지가 버튼 켬 상태를 되살리는 순간 `_set_spin`이 아직 없는 `self.gl`을 불러 `widget.py:372 AttributeError`가 나던 것(#76부터)을 고침: 버튼 초기 켬 상태를 신호 연결 전에 넣음(`widget.py`만)**. main에서 새 시험 4 실패→5 통과, 실제 GL(xvfb) 다시 열기 슬롯 예외 2→0, 빠른 전체 6,887 통과·0 실패. 기본 꺼짐·권리·자전 수치·저장 무변경. Windows WGL·EXE **미검증**. 보고서 `docs/m5d_engine1_spin_reopen_fix_report.md`.
 
 M5-B 전력 시험 저장 다시 열기 R1(2026-12-24, 별도 후보): **ETS-M5B-POWER-SAVE-REOPEN-R1 — 전력 규칙 시험으로 시작한 창에서 일반 저장을 연 뒤 자기 시험 저장을 다시 열지 못하던 것과, 시험 게임이 일반 저장을 덮어쓰던 것을 고침**(브랜치 `m5b/experiment-save-reopen-r1`, main #78 `ea4b917` 위, PR·병합 없음, 보고서 `docs/m5b_experiment_save_reopen_r1_report.md`). 저장 형식·규칙·기본 꺼짐은 그대로. 다른 시험 설정은 전과 같음. Windows 실제 화면 미검증.
