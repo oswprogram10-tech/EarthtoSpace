@@ -1,0 +1,24 @@
+measured,scenario,code,arm,rounds,weeks,mean_ms_fastest_round,mean_ms_middle_round,mean_ms_slowest_round,mean_of_best_ms_each_week,p95_of_best
+eight rounds in turn,1836,main,OFF,8,300,5.054,6.044,7.534,4.431,5.406
+eight rounds in turn,1836,r2,OFF,8,300,5.133,5.851,7.566,4.4,5.35
+eight rounds in turn,1836,r1,B,8,300,7.527,9.074,10.767,6.841,9.024
+eight rounds in turn,1836,r2,B,8,300,5.644,7.28,9.086,5.361,6.702
+eight rounds in turn,2035,main,OFF,8,700,2.291,2.683,3.161,2.058,2.27
+eight rounds in turn,2035,r2,OFF,8,700,2.596,2.79,3.294,2.123,2.374
+eight rounds in turn,2035,r1,B,8,700,3.447,4.085,4.509,2.975,4.883
+eight rounds in turn,2035,r2,B,8,700,3.592,3.907,4.566,2.826,4.518
+three or four rounds in turn,1836,main,OFF,4,640,4.517,4.607,4.774,4.027,5.056
+three or four rounds in turn,1836,r2,OFF,4,640,4.54,4.621,4.886,4.07,5.068
+three or four rounds in turn,1836,r1,B,4,640,5.537,6.784,8.95,5.366,8.594
+three or four rounds in turn,1836,r2,B,4,640,5.435,5.717,6.507,4.664,6.611
+three or four rounds in turn,1836,r2,BP,4,640,4.948,6.075,7.419,4.637,6.565
+three or four rounds in turn,2035,main,OFF,3,1300,2.483,3.604,3.761,2.428,3.651
+three or four rounds in turn,2035,r2,OFF,3,1300,3.418,3.468,3.759,3.099,3.849
+three or four rounds in turn,2035,r1,B,3,1300,4.034,4.157,4.857,3.646,5.651
+three or four rounds in turn,2035,r2,B,3,1300,3.788,4.734,4.871,3.729,5.463
+three or four rounds in turn,2035,r2,BP,3,1300,4.824,4.896,4.986,4.559,6.504
+three or four rounds in turn,1957,main,OFF,3,1300,1.52,1.679,1.71,1.339,1.878
+three or four rounds in turn,1957,r2,OFF,3,1300,1.602,1.945,2.092,1.542,2.006
+three or four rounds in turn,1957,r1,B,3,1300,1.79,1.804,1.825,1.513,1.838
+three or four rounds in turn,1957,r2,B,3,1300,1.538,1.759,1.773,1.386,1.655
+three or four rounds in turn,1957,r2,BP,3,1300,1.876,2.012,2.072,1.737,2.147
