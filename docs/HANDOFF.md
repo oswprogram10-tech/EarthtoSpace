@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+M5-B 1836 시작 농장 자급 전환 설계안 R1(2026-12-25, 설계 문서만, main #83 `7f7f2ba` 위, 코드·자료·기준값 변경 없음): **ETS-M5B-SUBSISTENCE-FARM-DESIGN-R1**(브랜치 `m5b/subsistence-farm-design-r1`, `docs/m5b_subsistence_farm_design_r1.md`). 시작 농장 1,721단계 중 816단계를 농민 땅으로 돌리면 총생산 증가 없이 농민 주식의 96%를 자급(계산값, 미실행). 농민 부족분은 약 32% 줄지만 노동자·귀족·세금은 손해이고 농민 아닌 일자리 밖 인구에는 효과 없음. 남음: 사용자 결정 4개(전환 비율, 땅 주인 몫, 노동자, 분리와 결합), 승인 시 기본 꺼짐 실험. 앞선 비교 후보는 `m5b/subsistence-comparison-r1` `a39fbecd`.
+
 M5-D Engine 1.0 자전 표시 다시 열기 수정(2026-12-24, 별도 기술 브랜치 `m5d/engine1-spin-reopen-init-fix`, main `ea4b917` 위, P1과 독립): **"자전 표시"를 켠 채 탐색을 닫고 다시 열면 새 페이지가 버튼 켬 상태를 되살리는 순간 `_set_spin`이 아직 없는 `self.gl`을 불러 `widget.py:372 AttributeError`가 나던 것(#76부터)을 고침: 버튼 초기 켬 상태를 신호 연결 전에 넣음(`widget.py`만)**. main에서 새 시험 4 실패→5 통과, 실제 GL(xvfb) 다시 열기 슬롯 예외 2→0, 빠른 전체 6,887 통과·0 실패. 기본 꺼짐·권리·자전 수치·저장 무변경. Windows WGL·EXE **미검증**. 보고서 `docs/m5d_engine1_spin_reopen_fix_report.md`.
 
 M5-B 전력 시험 저장 다시 열기 R1(2026-12-24, 별도 후보): **ETS-M5B-POWER-SAVE-REOPEN-R1 — 전력 규칙 시험으로 시작한 창에서 일반 저장을 연 뒤 자기 시험 저장을 다시 열지 못하던 것과, 시험 게임이 일반 저장을 덮어쓰던 것을 고침**(브랜치 `m5b/experiment-save-reopen-r1`, main #78 `ea4b917` 위, PR·병합 없음, 보고서 `docs/m5b_experiment_save_reopen_r1_report.md`). 저장 형식·규칙·기본 꺼짐은 그대로. 다른 시험 설정은 전과 같음. Windows 실제 화면 미검증.
