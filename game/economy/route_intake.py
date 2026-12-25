@@ -67,11 +67,11 @@ def inbound_on(state) -> bool:
 
 def before_market(state):
     """Called just before the market stage: rule A raises the refill orders, rule B's outlook is what the market kernel gets."""
-    from game.economy import inbound, prestock
+    from game.economy import inbound, inbound_fast, prestock
 
     if not is_on(state):
         return inbound.OFF
-    ahead = inbound.look_ahead(state)
+    ahead = inbound_fast.look_ahead(state)
     if prestock_on(state):
         prestock.raise_orders(state, prestock.plan(state, ahead))
     return ahead if inbound_on(state) else inbound.OFF

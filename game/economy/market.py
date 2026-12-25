@@ -40,9 +40,8 @@ from game.core.indexes import SpatialIndex, build_market_good_csr, lookup_keys
 from game.core.state import SimState
 from game.economy.accounting import earth_grid_contract_value, space_upkeep_contract_value
 from game.economy.escrow import dispatch_escrow_cargo_numba
-from game.economy.inbound import (
-    foresee, goes_first, landing_of, line_up, put_in_order, room_when_landing, send_off, what_fits,
-)
+from game.economy.inbound import goes_first, landing_of, put_in_order, room_when_landing, send_off
+from game.economy.inbound_fast import foresee, line_up, what_fits  # ETS-M5B-ROUTE-INTAKE-R2: the same answers with less work
 from game.economy.logistics import (
     build_market_path_tables,
     build_region_path_tables,
@@ -1217,6 +1216,12 @@ def stage4_clear_markets_and_trade_kernel(
                         req -= ship_qty
                         region_reorder_req[dest_r, sp_idx] = req
 
+    # ETS-M5B-ROUTE-INTAKE-R2: the last answer of room_when_landing per store, for the landing week and stock it was asked with;
+    # forgotten when the list of cargo on its way to that store changes. Everything else it depends on stands still this week.
+    in_room = np.zeros(in_first.shape, dtype=np.float64)
+    in_room_stock = np.zeros(in_first.shape, dtype=np.float64)
+    in_room_week = np.full(in_first.shape, -1, dtype=np.int64)
+
     # 5) Inter-Market TradeRoutes (General 0..46 + Strategic 47..56, full multi-hop & tariff fix)
     if n_markets >= 2 and n_edges > 0:
         active_by_country = np.zeros(n_countries, dtype=np.int32)
@@ -1615,11 +1620,19 @@ def stage4_clear_markets_and_trade_kernel(
                                             1.0, gid, current_week, reg_hops_tbl[oa, db], cand_len, edge_transit_weeks,
                                             edge_synodic_weeks, edge_window_offset, edge_capacity_max, in_booked,
                                         )
-                                    room_db = room_when_landing(
-                                        in_lead[in_cls, oa, db], current_week, in_first[db, sp_idx], in_after, in_land, escrow_qty,
-                                        region_stockpile[db, sp_idx], rcap_db, in_util[db, sp_idx], in_other[db, sp_idx],
-                                        in_made[db, sp_idx], in_site[db, sp_idx], in_left[db, sp_idx],
-                                    )
+                                    if best_oa >= 0:  # there is never more room than the store holds: can that still be the best pair?
+                                        sc_pair = (10000.0 if req_db > 0.0 else 0.0) + (1.0 - fill_db) * 500.0 + min(avail_oa, rcap_db * (1.0 + 1e-9) + 1e-6) - 50.0 * float(cand_len)
+                                        if sc_pair <= best_score:
+                                            continue
+                                    if in_room_week[db, sp_idx] != in_lead[in_cls, oa, db] or in_room_stock[db, sp_idx] != region_stockpile[db, sp_idx]:
+                                        in_room[db, sp_idx] = room_when_landing(
+                                            in_lead[in_cls, oa, db], current_week, in_first[db, sp_idx], in_after, in_land, escrow_qty,
+                                            region_stockpile[db, sp_idx], rcap_db, in_util[db, sp_idx], in_other[db, sp_idx],
+                                            in_made[db, sp_idx], in_site[db, sp_idx], in_left[db, sp_idx],
+                                        )
+                                        in_room_week[db, sp_idx] = in_lead[in_cls, oa, db]
+                                        in_room_stock[db, sp_idx] = region_stockpile[db, sp_idx]
+                                    room_db = in_room[db, sp_idx]
                                     if room_db < 1e-6:
                                         continue
                                 sc_pair = (10000.0 if req_db > 0.0 else 0.0) + (1.0 - fill_db) * 500.0 + min(avail_oa, room_db) - 50.0 * float(cand_len)
@@ -1815,8 +1828,10 @@ def stage4_clear_markets_and_trade_kernel(
                                 )
                                 in_land[:] = in_new
                                 line_up(in_land, escrow_dest_region, escrow_good_id, in_first, in_after)
+                                in_room_week[:, :] = -1
                             elif is_strat_g:
                                 put_in_order(in_first, in_after, in_land, dest_r, sp_idx, slot)
+                                in_room_week[dest_r, sp_idx] = -1
                         if is_strat_g:
                             region_stockpile[orig_r, sp_idx] -= qty
                         else:
