@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from game.content.blocks import _delivery, _farm, _journal, _pol21, _power, _relief, _resources, _settlement, _treaty
+from game.content import module_saves
 from game.core.experiment_save import NO_CONTEXT, ExperimentContext
 from game.kernel.saves import PlainBlock, SaveDesk, SaveKind
 
@@ -79,12 +80,13 @@ SETTLEMENT = _kind("space.settlement", _settlement, _on("m5b_settlement"), ("m5b
 POWER = _kind("economy.power_rules", _power, _on("m5b_power"), ("m5b_power",), strict=True, unwrap=_single(_power))
 DELIVERY = _kind("economy.delivery_settlement", _delivery, _on("m5c_delivery"), ("m5c_delivery",), strict=True)
 RESOURCES = _kind("history.resource_discovery", _resources, _on("m46_resources"), ("m46_resources",), strict=True)
+MODULES = _kind("kernel.modules", lambda: module_saves, _on("module_blocks"), ("module_blocks",), strict=True)
 
 DESK = SaveDesk(
-    write_order=(BELGIUM, EXPERIMENT, FARM, TREATY, RELIEF, JOURNAL, PAIR, SETTLEMENT, POWER, DELIVERY, RESOURCES),
-    strict_order=(JOURNAL, SETTLEMENT, POWER, PAIR, DELIVERY, BELGIUM, RESOURCES),
+    write_order=(BELGIUM, EXPERIMENT, FARM, TREATY, RELIEF, JOURNAL, PAIR, SETTLEMENT, POWER, DELIVERY, RESOURCES, MODULES),
+    strict_order=(JOURNAL, SETTLEMENT, POWER, PAIR, DELIVERY, BELGIUM, RESOURCES, MODULES),
     # EXPERIMENT last: it answers for every file with an experiment mark that no kind before it knows
-    read_order=(RESOURCES, BELGIUM, JOURNAL, PAIR, SETTLEMENT, POWER, DELIVERY, RELIEF, FARM, TREATY, EXPERIMENT),
+    read_order=(MODULES, RESOURCES, BELGIUM, JOURNAL, PAIR, SETTLEMENT, POWER, DELIVERY, RELIEF, FARM, TREATY, EXPERIMENT),
     plain=(
         PlainBlock("pol21", lambda raw: _experiment().MSG_LEGACY_V6, only_without_envelope=True),
         PlainBlock("m43_farm", lambda raw: _farm().MSG_PLAIN_BLOCK, only_without_envelope=True),
@@ -95,6 +97,7 @@ DESK = SaveDesk(
         PlainBlock("m5b_settlement", lambda raw: _settlement().plain_block_message(raw)),
         PlainBlock("m5b_power", lambda raw: _power().MSG_PLAIN_BLOCK),
         PlainBlock("m5c_delivery", lambda raw: _delivery().MSG_PLAIN_BLOCK),
+        PlainBlock("module_blocks", lambda raw: module_saves.MSG_PLAIN_BLOCK),
     ),
 )
 
@@ -118,6 +121,8 @@ def running_context(core: Any) -> ExperimentContext:
     st = getattr(core, "state", None)
     if st is None:
         return NO_CONTEXT
+    if getattr(core, "modules", None) is not None:  # the session was started with a set of modules: it opens saves that need no other one
+        return ExperimentContext(True, "", str(st.geo_map_id), module_saves.CONTEXT_KIND, modules=core.modules.specs)
     political = getattr(st, "pol21", None)
     if political:
         sid = str(political.get("scenario_id", ""))

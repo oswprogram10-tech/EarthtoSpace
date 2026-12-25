@@ -598,8 +598,9 @@ def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
     from game.geo.regions import freeze_static_geography
 
     freeze_static_geography(state)
+    core = None
     try:
-        core = SimulationCore(state)
+        core = SimulationCore(state, getattr(experiment, "modules", None))
         if player is not None:
             core.set_player_country(player_row)
         _bp.check_loaded(core, experiment, envelope=pilot_player)  # ETS-M4-6: the same contract as the UI worker
@@ -630,13 +631,18 @@ def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
         core.create_snapshot()
         state.compute_state_hash()
         # Test-run one week on a copy so a state that only fails inside the tick is caught here.
-        trial = SimulationCore(copy.deepcopy(state))
+        trial = SimulationCore(copy.deepcopy(state), getattr(experiment, "modules", None))
         trial.endgame = core.endgame  # immutable: the trial week makes its own record
-        trial.step_week()
+        try:
+            trial.step_week()
+        finally:
+            trial.close()
         if not np.all(np.isfinite(trial.state.country_treasury)):
             raise ValueError("시험 실행 후 국고가 숫자가 아님")
-    except SaveLoadError:
-        raise
     except Exception as exc:
+        if core is not None:
+            core.close()
+        if isinstance(exc, SaveLoadError):
+            raise
         raise SaveLoadError(f"불러온 상태로 게임을 진행할 수 없습니다 ({type(exc).__name__}: {exc})") from exc
     return core

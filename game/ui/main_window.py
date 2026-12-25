@@ -85,6 +85,7 @@ class MainWindow(QMainWindow):
         enable_m3: bool | None = None,
         parent=None,
         start_variant: str = "",
+        modules=None,  # ETS-20-E01: content modules of this window (game.kernel.modules.ModuleSet), None = as shipped
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("SOLARIS — 우주 개척 대전략 시뮬레이션 (M2/M3)")
@@ -100,6 +101,7 @@ class MainWindow(QMainWindow):
             enable_m3=enable_m3,
             parent=self,
             start_variant=start_variant,
+            modules=modules,
         )
 
         central = QWidget(self)

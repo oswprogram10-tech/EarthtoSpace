@@ -386,6 +386,9 @@ class SimState:
     # an explicit isolated choice (resource_discovery=True, ETS_M46_RESOURCE_DISCOVERY=1) on the 1836 scenario; saved
     # only inside its own experimental envelope.
     m46_resources: dict = field(default_factory=dict)
+    # ETS-20-E01 records of the content modules that are on, by module id (game.content.modules). Empty dict = none (the default
+    # and the shipped game): nothing computed, saved or hashed. A game that has one is saved only inside its own envelope.
+    module_blocks: dict = field(default_factory=dict)
 
     @classmethod
     def allocate(

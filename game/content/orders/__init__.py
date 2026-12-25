@@ -8,11 +8,12 @@ when nothing refuses the order, so a refused order leaves no trace but its reaso
     politics   taxes, laws, bills, movements, independence, releases, region edits
     diplomacy  treaties, peace agreements, customs unions, launch-site leases
     space      research, missions, settlement voyages, journal
+    modules    whatever a content module that is on accepts
 """
 
 from __future__ import annotations
 
-from game.content.orders import diplomacy, economy, politics, space
+from game.content.orders import diplomacy, economy, modules, politics, space
 from game.core.commands import (
     AckJournalCommand,
     BuildModuleCommand,
@@ -22,6 +23,7 @@ from game.core.commands import (
     CustomsUnionActionCommand,
     DeliveryContractCommand,
     LaunchMissionCommand,
+    ModuleCommand,
     NegotiateLeaseCommand,
     OpenTradeRouteCommand,
     PlaceReliefOrderCommand,
@@ -70,4 +72,5 @@ DESK = OrderDesk((
     (LaunchMissionCommand, space.launch_mission),
     (SettlementCommand, space.settlement),
     (AckJournalCommand, space.acknowledge_journal),
+    (ModuleCommand, modules.module_order),
 ))

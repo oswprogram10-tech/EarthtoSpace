@@ -13,6 +13,7 @@ import os
 import numba
 
 from game.content import orders as _orders
+from game.content.modules import ModuleRuntime
 from game.content.orders.sheet import WeekOrders
 from game.content.week import Week, week_plan
 from game.core import eras as _eras
@@ -45,6 +46,8 @@ from game.economy.market import stage4_clear_markets_and_trade
 from game.economy.orders import stage3_aggregate_orders
 from game.economy.production import stage5_finalize_production
 from game.kernel.clock import StageClock
+from game.kernel.errors import RecordError
+from game.kernel.modules import ModuleSet
 from game.kernel.week import WeekStep
 from game.population import movement_ledger as _moves
 from game.population.baskets import stage3_compute_pop_orders
@@ -274,7 +277,7 @@ def endgame_settlement_requested() -> bool:
 class SimulationCore:
     """Main M1 headless simulation engine wrapping SimState and 8-stage pipeline."""
 
-    def __init__(self, state: SimState) -> None:
+    def __init__(self, state: SimState, modules: ModuleSet | None = None) -> None:
         self.state = state
         # B2-FIX-02 N01: pop model 2 runs on the canonical row layout (pop / building rows in UID order)
         _layout.canonicalize(state)
@@ -291,7 +294,11 @@ class SimulationCore:
         self.construction = ConstructionQueue()
         self.last_tick_ms: float = 0.0
         self.last_stage_ms: dict[str, float] = {}  # M4-0: per-stage wall time of the last tick
-        self.week_plan = WEEK_PLAN
+        # ETS-20-E01: the content modules this session has (None = none, as shipped). Which of them are on is in the state.
+        if modules is None and state.module_blocks:
+            raise RecordError("추가 모듈이 켜진 게임인데 모듈이 주어지지 않았습니다")
+        self.modules = ModuleRuntime(modules, state) if modules is not None else None
+        self.week_plan = WEEK_PLAN if self.modules is None else week_plan(ENGINE_STEPS, self.modules.week_steps())
         self.step_spy: Callable[[str, bool], None] | None = None  # measuring tools only (tools/writer_ledger.py)
         self.load_warnings: list[str] = []  # set by persistence.load_simulation (D01/D02)
         # M4-1-REGION-EDIT-01: the engine does not know who plays. The UI tells it every tick; region split /
@@ -331,7 +338,9 @@ class SimulationCore:
         resource_discovery: bool | None = None,
         resource_data: str | Path | None = None,
         endgame_settlement: bool | None = None,
+        modules: ModuleSet | None = None,
     ) -> "SimulationCore":
+        """A new game. ``modules``: content modules to play it with, all switched on from the start (``game.content.host.module_set``)."""
         state = load_scenario_into_state(path, seed=seed, m3_override=m3_override, pol21=pol21,
                                          pol21_profile=pol21_profile, farm_pilot=farm_pilot,
                                          treaty_pilot=treaty_pilot, civil=civil,
@@ -340,7 +349,9 @@ class SimulationCore:
                                          m5b_power=m5b_power, m5b_combined=m5b_combined,
                                          m5c_delivery=m5c_delivery,
                                          resource_discovery=resource_discovery, resource_data=resource_data)
-        core = cls(state)
+        core = cls(state, modules)
+        if core.modules is not None:
+            core.modules.switch_on([s.id for s in core.modules.specs], core.last_week_events)
         if endgame_settlement is None:
             endgame_settlement = endgame_settlement_requested()
         if endgame_settlement:
@@ -391,6 +402,11 @@ class SimulationCore:
         """Queue CQRS commands to be deterministically sorted and applied at tick start."""
         self._command_queue.extend(commands)
 
+    def close(self) -> None:
+        """This game is over (another one was loaded, the window closes): modules free what they opened for it."""
+        if self.modules is not None:
+            self.modules.close()
+
     def set_player_country(self, country_id: int) -> None:
         """Tell the engine which country the human plays (-1 = none). Only that country may split / rename regions."""
         self.player_country_id = int(country_id)
@@ -417,7 +433,7 @@ class SimulationCore:
         def admit(cmd: Command) -> str | None:  # counted anew each time: a release of the same week adds a country
             return None if 0 <= int(cmd.country_id) < st.country_id.shape[0] else "INVALID_COUNTRY_ID"
 
-        sheet = WeekOrders(st, self.player_country_id)
+        sheet = WeekOrders(st, self.player_country_id, self.modules)
         _orders.DESK.run(ordered, sheet, admit)
         sheet.close()
         self.last_command_rejections = sheet.rejections

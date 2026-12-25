@@ -18,6 +18,7 @@ from game.core.commands import (
     CancelReliefOrderCommand,
     Command,
     DeliveryContractCommand,
+    ModuleCommand,
     PlaceReliefOrderCommand,
     ReleaseRegionCommand,
     RenameRegionCommand,
@@ -104,6 +105,7 @@ class SimWorker(QThread):
         enable_m3: bool | None = None,
         parent=None,
         start_variant: str = "",
+        modules=None,  # ETS-20-E01: content modules of this window (game.kernel.modules.ModuleSet), None = as shipped
     ) -> None:
         super().__init__(parent)
         from game.space.settlement import site_of_variant  # ETS-M5B test starts (explicit only)
@@ -111,7 +113,7 @@ class SimWorker(QThread):
         if start_variant and site_of_variant(start_variant) is None:
             raise ValueError(f"알 수 없는 시작 방식입니다: {start_variant!r}")
         self._core = SimulationCore.load_scenario(scenario_path, m3_override=enable_m3,
-                                                  m5b_settlement=start_variant or None)
+                                                  m5b_settlement=start_variant or None, modules=modules)
         from game.core.experiment_save import context_of
 
         self._started = context_of(self._core)  # ETS-M5C-POST76: what this window was started with; never changes
@@ -501,6 +503,9 @@ class SimWorker(QThread):
                 from game.economy.delivery_settlement import REASON_KO as _DELIVERY_KO  # the text the window shows
 
                 self._say_refused(f"공급 계약 명령 거부 — {_DELIVERY_KO.get(str(reason), reason)}")
+            elif isinstance(cmd, ModuleCommand):
+                text = self._core.modules.reason_text(cmd.module_id, str(reason)) if self._core.modules is not None else str(reason)
+                self._say_refused(f"명령 거부 — {cmd.module_id}: {text}")
             elif isinstance(cmd, BuildModuleCommand):
                 self._say_refused(f"증설 거부 — {build_reject_text(str(reason))}")
             else:
@@ -527,7 +532,7 @@ class SimWorker(QThread):
             _bp.check_loaded(new_core, ctx)
             pilot = _bp.state_has_pilot(new_core.state)
             n_c_new = int(new_core.state.country_id.shape[0])
-            if pilot or state_blocks().any_on(new_core.state):
+            if pilot or (state_blocks().any_on(new_core.state) and new_core.player_country_id >= 0):
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0
@@ -544,11 +549,12 @@ class SimWorker(QThread):
             self.status_message.emit(f"불러오기 실패: {reason} — 현재 게임은 그대로입니다")
             return None
         with self._core_lock, self._control_lock:
-            self._core = new_core
+            old_core, self._core = self._core, new_core
             self._timeline = new_timeline  # journal "확인" clicks made before this load are now stale
             self._player_country_id = new_pcid
             self._paused = True
             self._meta_n_countries = n_c_new
+        old_core.close()
         # Deliver the generation on the GUI thread before the new game is displayed.
         self.timeline_changed.emit(new_timeline)
         self.scenario_meta_changed.emit(new_meta)
@@ -637,6 +643,8 @@ class SimWorker(QThread):
                         do_step = False
 
             if stopping:
+                with self._core_lock:
+                    self._core.close()  # after the last save
                 break
 
             if load_p is not None:

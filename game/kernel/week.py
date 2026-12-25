@@ -3,7 +3,7 @@
 The host writes the whole week once, as stages of step names (``WeekPlan.build(stages=...)``), and registers a function for each
 name. A name without a function, a function without a place, or a name used twice is refused at start: a step can neither get
 lost nor run twice. Modules that the host's list does not know add their own step after a named one (``extra``); several at the
-same place run in the order of their ids, never in the order they were registered.
+same place run in the order given, which is that of the ``ModuleSet``: what a module needs comes first, the rest by id.
 
 A step reads and changes the game only through what it is given: ``run(host, tick)``. ``tick`` is the host's own object for
 values one step hands to a later one within the same week; it is thrown away when the week ends.
@@ -58,7 +58,7 @@ class WeekPlan:
         out: list[tuple[str, WeekStep]] = []
         for stage, sid in order:
             out.append((stage, known[sid]))
-            out.extend((stage, s) for s in sorted(added.get(sid, ()), key=lambda s: s.id))
+            out.extend((stage, s) for s in added.get(sid, ()))
         return cls(tuple(out))
 
     @property

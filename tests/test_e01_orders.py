@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_every_order_of_the_game_has_exactly_one_handler():
     orders = {v for v in vars(C).values() if isinstance(v, type) and issubclass(v, C.Command) and v is not C.Command}
-    assert DESK.types == orders and len(orders) == 26
+    assert DESK.types == orders and len(orders) == 27  # the 26 of 1.0 and ModuleCommand (refused while no module is on)
 
 
 def test_an_order_nobody_registered_is_refused_and_told():

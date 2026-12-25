@@ -8,16 +8,18 @@ from game.economy.farm_pilot import owner_change_events
 from game.kernel.orders import OrderSheet
 
 if TYPE_CHECKING:
+    from game.content.modules import ModuleRuntime
     from game.core.commands import Command
     from game.core.state import SimState
     from game.politics.permissions import Decision
 
 
 class WeekOrders(OrderSheet):
-    def __init__(self, state: "SimState", player: int) -> None:
+    def __init__(self, state: "SimState", player: int, modules: "ModuleRuntime | None" = None) -> None:
         super().__init__()
         self.st = state
         self.player = int(player)  # row of the country a human plays, -1 = none
+        self.modules = modules  # content modules of this game, None = the game has none
         self.events: list[dict] = []
         self.notes: list[tuple[Command, str, str]] = []  # permissions of the kinds "induce" and "conditional" that were used
         self.region_edits: list[tuple[Command, Any]] = []  # refused region edits with their full verdict, for the window

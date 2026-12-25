@@ -1,0 +1,17 @@
+{
+ "pack": "ets.pack",
+ "pack_version": 1,
+ "id": "mod.example",
+ "version": 1,
+ "title": "예제 모드(시험)",
+ "kernel_api": 1,
+ "requires": ["ui.texts", "history.chronicle"],
+ "needs": ["tech:tech.multistage_rockets"],
+ "definitions": [
+  {"kind": "text", "id": "mod.example.hello", "data": {"ko": "안녕하세요"}},
+  {"kind": "theme", "id": "mod.example.dusk", "schema": 1, "data": {"color": "#222222"}},
+  {"kind": "scenario", "id": "mod.example.start", "data": {"order": 90, "file": "mod_example.json", "label": "예제 시작"}},
+  {"kind": "journal_entry", "id": "mod.example.crowded", "data": {"title": "많은 사람", "scope": "country",
+   "when": {"read": "country.population", "is": ">=", "value": 1}}}
+ ]
+}

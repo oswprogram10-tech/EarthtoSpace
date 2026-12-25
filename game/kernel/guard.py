@@ -2,7 +2,8 @@
 
 While the guard is on, every array of the state that was not declared is read-only, so a wrong write fails at the very line that
 tries it. What NumPy cannot lock (numbers, lists, dicts, a field that is replaced as a whole) is compared when the guard ends: a
-change that was not declared is put back and reported. Declared arrays keep their type and size.
+change that was not declared is put back and reported (inside a list or dict only where it holds plain data). Declared arrays keep
+their type and size.
 """
 
 from __future__ import annotations
@@ -24,6 +25,16 @@ def _print_of(value: Any) -> bytes:
         return marshal.dumps(value)
     except ValueError:  # something inside that marshal does not know (a NumPy number, an object)
         return repr(value).encode("utf-8", "backslashreplace")
+
+
+def _put_back(value: Any, was: bytes) -> None:
+    """The content a list, dict or set had, in the same object."""
+    try:
+        old = marshal.loads(was)
+    except (ValueError, EOFError, TypeError):  # it held an object: nothing to rebuild it from
+        return
+    value.clear()
+    (value.extend if isinstance(value, list) else value.update)(old)
 
 
 class WriteGuard:
@@ -80,6 +91,7 @@ class WriteGuard:
                 setattr(self._state, name, value)
             if was is not None and _print_of(value) != was:
                 bad.append(name)
+                _put_back(value, was)
         if bad:
             raise WriteDenied(f"{self._who}: 선언하지 않은 상태를 바꾸려 했습니다: {', '.join(sorted(set(bad)))}") from exc
         if kind is ValueError and "read-only" in str(exc):

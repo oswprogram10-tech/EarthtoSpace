@@ -494,6 +494,31 @@ class DeliveryContractCommand(Command):
                 f"{self.unit_price!r}:{self.qty_limit!r}:{self.budget!r}:{self.weeks}:{self.contract_id}")
 
 
+@dataclass(frozen=True, slots=True)
+class ModuleCommand(Command):
+    """ETS-20-E01: an order of a content module that is on in the game. ``args`` are the fields the module declared, as sorted
+    (name, value) pairs; ``ModuleCommand.of`` makes them. Player and AI give the same command (game.content.orders.modules)."""
+
+    country_id: int
+    module_id: str
+    action: str
+    args: tuple[tuple[str, int | float | str | bool], ...] = ()
+    priority: int = PRIORITY_L2
+    type_id: int = 60
+
+    def __post_init__(self) -> None:
+        names = [a[0] for a in self.args]
+        if names != sorted(set(names)) or any(type(n) is not str or type(v) not in (int, float, str, bool) for n, v in self.args):
+            raise ValueError(f"args are sorted pairs of a name and a number, text or bool, not {self.args!r}")
+
+    @classmethod
+    def of(cls, country_id: int, module_id: str, action: str, **args: int | float | str | bool) -> "ModuleCommand":
+        return cls(int(country_id), module_id, action, tuple(sorted(args.items())))
+
+    def to_log_key(self) -> str:
+        return f"MODULE:{self.country_id}:{self.module_id}:{self.action}:" + ",".join(f"{k}={v!r}" for k, v in self.args)
+
+
 def country_order_ranks(codes: Sequence[str]) -> list[int]:
     """Rank of each country index when ordered by a stable key of its code, never its array position.
 

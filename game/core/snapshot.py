@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -209,6 +210,7 @@ class StateSnapshot:
     # subject relation, the self-sufficiency kept by the independence model (-1 = never evaluated) and the explored
     # flag behind the screens' one visibility rule for unexplored space sites (site_shown, see endgame.player_view)
     country_prestige: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
+    modules: Mapping | None = None  # ETS-20-E01: module id -> its record, read-only all the way down (None = no module is on)
     country_subject_type: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int8))
     country_subject_of: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int32))
     region_self_sufficiency_ema: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))

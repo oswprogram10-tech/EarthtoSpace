@@ -10,4 +10,6 @@ the game's behaviour.
     week       the weekly tick, step by step
     orders     which function handles which order
     scenarios  the scenarios a new game can be started from
+    host       what the game offers to a content module: ids, week steps, permissions, ledgers
+    modules    content modules in a running game; ledger, readers and module_saves are what they work with
 """

@@ -14,6 +14,7 @@ blocked). The game connects its content through the contracts here:
     guard     WriteGuard                 a module's step can change only what its module declared
     catalog   Catalog                    permanent ids of definitions (goods, laws, scenarios, ...)
     packs     read_pack                  definitions from a data file, without code
+    triggers  holds, date_alone          conditions as data; one that a date alone fulfils is found
     jobs      run_jobs                   independent work, committed in one fixed order
     rng, ids, canon, clock               SplitMix64, permanent numbers, canonical bytes, time measurement
 """

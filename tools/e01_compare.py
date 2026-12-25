@@ -88,9 +88,9 @@ def digest(x) -> str:
     return _sha(json.dumps(_plain(x), sort_keys=True, ensure_ascii=False).encode("utf-8"))
 
 
-def snapshot_digest(core) -> str:
-    snap = core.create_snapshot()
-    return digest({f.name: getattr(snap, f.name) for f in dataclasses.fields(snap) if f.name != "modules"})
+def fields_digest(x) -> str:
+    """A snapshot or a session context, without the field for content modules that 1.0 does not have (None in the game as it ships)."""
+    return digest({f.name: getattr(x, f.name) for f in dataclasses.fields(x) if f.name != "modules" or x.modules is not None})
 
 
 def player_row(core, want: int) -> int:
@@ -202,7 +202,7 @@ def play(core, p: int, ai: bool, weeks: int, rnd: random.Random | None, rows: li
             "applied": digest([c.to_log_key() for c in (core.executed_commands_history[-1][1] if core.executed_commands_history
                                                         and core.executed_commands_history[-1][0] == int(st.current_week) - 1 else [])]),
             "stages": sorted(core.last_stage_ms),
-            **({"snapshot": snapshot_digest(core)} if w % 10 == 0 else {}),
+            **({"snapshot": fields_digest(core.create_snapshot())} if w % 10 == 0 else {}),
         })
 
 
@@ -216,7 +216,7 @@ def trace(names: list[str], weeks: int | None) -> dict:
         core, p, ai, n = start(name)
         n = min(n, weeks) if weeks else n
         rows: list = []
-        first = {"hash": core.get_state_hash(), "snapshot": snapshot_digest(core), "context": digest(context_of(core))}
+        first = {"hash": core.get_state_hash(), "snapshot": fields_digest(core.create_snapshot()), "context": fields_digest(context_of(core))}
         rnd = random.Random(f"e01:{name}")
         play(core, p, ai, n // 2, rnd, rows)
         with tempfile.TemporaryDirectory() as tmp:

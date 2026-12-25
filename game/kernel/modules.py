@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from game.kernel import KERNEL_API
-from game.kernel.catalog import Catalogs, Definition
+from game.kernel.catalog import Catalog, Catalogs, Definition, Schema
 from game.kernel.errors import RegistrationError
 from game.kernel.migrate import check_steps
 
@@ -57,15 +57,18 @@ class ModuleSpec:
     requires: tuple[str, ...] = ()
     conflicts: tuple[str, ...] = ()
     needs: tuple[str, ...] = ()  # definitions it refers to, "<kind>:<id>"
+    kinds: tuple[Schema, ...] = ()  # kinds of definition it introduces, for itself and for modules and packs that build on it
     provides: tuple[Definition, ...] = ()
     writes: frozenset[str] = frozenset()  # host state fields its steps and orders may change (never a money or goods ledger)
-    start: Callable[[Any], dict] | None = None  # (context) -> its data at the start of a game
+    start: Callable[[Any], dict] | None = None  # (context) -> its data when it is switched on in a game
+    stop: Callable[[Any], None] | None = None  # (context) pays back what it holds when it is taken out of a running game
     check: Callable[[Any, Mapping[str, Any]], list[str]] | None = None  # (state, data) -> problems of a loaded record
     migrations: Mapping[int, Callable[[dict], dict]] = field(default_factory=dict)  # n -> data of version n as n + 1
     steps: tuple[StepSpec, ...] = ()
     orders: tuple[OrderSpec, ...] = ()
     events: tuple[EventSpec, ...] = ()
-    close: Callable[[], None] | None = None  # frees what it holds outside the state when the game is closed
+    open: Callable[[Catalogs], Any] | None = None  # (definitions) -> what it keeps outside the state for one game, e.g. an index
+    close: Callable[[Any], None] | None = None  # frees what ``open`` gave when that game is closed
     reasons: Mapping[str, str] = field(default_factory=dict)  # refusal code -> text for the player
 
 
@@ -77,6 +80,7 @@ class HostFacts:
     fields: frozenset[str] = frozenset()  # state fields
     ledgers: frozenset[str] = frozenset()  # state fields only the host's ledger services may write
     permissions: frozenset[str] = frozenset()
+    closed: frozenset[str] = frozenset()  # kinds a module may refer to but not add to, because the rules hold them in fixed tables
     catalogs: Catalogs = field(default_factory=lambda: Catalogs({}))
 
 
@@ -117,6 +121,10 @@ def _check(spec: ModuleSpec, host: HostFacts) -> None:
             no(f"event {e.type}: type, week and module are filled in by the host")
     if any(d.owner != spec.id for d in spec.provides):
         no("provides a definition under another owner")
+    if closed := sorted({d.kind for d in spec.provides} & host.closed):
+        no(f"adds to {closed}: these are fixed tables of the rules, a definition alone would do nothing")
+    if spec.close is not None and spec.open is None:
+        no("closes what it never opened")
 
 
 class ModuleSet:
@@ -142,7 +150,8 @@ class ModuleSet:
             if clash := sorted(set(s.conflicts) & set(by_id)):
                 raise RegistrationError(f"module {s.id} cannot be together with {clash}")
         self.host = host
-        self.catalogs = host.catalogs.plus(d for s in order for d in s.provides)
+        self.catalogs = Catalogs.of(*host.catalogs.kinds.values(), *(Catalog(k) for s in order for k in s.kinds)).plus(
+            d for s in order for d in s.provides)
         for s in order:
             if unknown := sorted(r for r in s.needs if r not in self.catalogs):
                 raise RegistrationError(f"module {s.id} refers to definitions that do not exist: {unknown}")

@@ -10,6 +10,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from game.kernel.blocks import BlockSet, StateBlock
+from game.kernel.records import RecordRules, freeze
 
 DAMAGED = (KeyError, TypeError, ValueError)  # the error of every module below is a ValueError
 
@@ -100,6 +101,8 @@ def _settlers_cash(state: Any) -> float:
     return cash_in_transit(state)
 
 
+MODULES = RecordRules("module_blocks")
+
 BLOCKS = BlockSet((
     StateBlock("politics.pol21", "pol21", _pol21, "정치 런타임(2.1B/C)", DAMAGED,
                views={"pol21": lambda st: _pol21().view(st), "bills": _bills_view, "civil": _civil_view}),
@@ -117,4 +120,7 @@ BLOCKS = BlockSet((
                (*DAMAGED, OverflowError)),
     StateBlock("history.resource_discovery", "m46_resources", _resources, "자원 발견 시험판(M4-6)", DAMAGED,
                views={"resources": lambda st: _resources().view(st)}),
+    # every module that came after 1.0, one record each (game.content.modules); last, so it moves no older hash
+    StateBlock("kernel.modules", "module_blocks", lambda: MODULES, "추가 모듈", DAMAGED, money=MODULES.money, goods=MODULES.goods,
+               views={"modules": lambda st: freeze(st.module_blocks)}),
 ))

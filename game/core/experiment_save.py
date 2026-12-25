@@ -85,6 +85,7 @@ class ExperimentContext:
     # opens only its own saves
     data_sha256: str = ""  # ETS-M46 resource discovery: the hash of the deposit data the running session loaded
     endgame: bool = False  # ETS-M5C-ENDGAME-2100-A: the running session keeps the 2100 record (goes with any kind above)
+    modules: Any = None  # ETS-20-E01 kind "modules": the ``ModuleSet`` the running session has
 
 
 NO_CONTEXT = ExperimentContext(False, "", "")

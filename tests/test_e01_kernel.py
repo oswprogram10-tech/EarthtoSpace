@@ -28,6 +28,7 @@ from game.kernel.packs import spec_of
 from game.kernel.records import freeze, new_record, record_errors
 from game.kernel.rng import keyed_float64, keyed_uint64, splitmix64_next
 from game.kernel.saves import RepeatedKey, SaveDesk, SaveKind, top_level_marks, unpack_strict
+from game.kernel.triggers import Reader, condition_error, date_alone, holds
 from game.kernel.week import WeekPlan, WeekStep
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,9 +112,9 @@ def test_the_week_runs_in_the_written_order_whatever_the_registration_order():
     stages = (("one", ("a.x", "b.x")), ("two", ("c.x",)))
     steps = _steps(log, "c.x", "a.x", "b.x")
     extra = [("a.x", s) for s in _steps(log, "z.mod", "k.mod")] + [("c.x", s) for s in _steps(log, "m.mod")]
-    for more in (extra, extra[::-1]):
-        plan = WeekPlan.build(stages, steps, more)
-        assert plan.ids == ("a.x", "k.mod", "z.mod", "b.x", "c.x", "m.mod")
+    # steps of modules at the same place keep the order they come in: the ModuleSet puts what a module needs before it
+    plan = WeekPlan.build(stages, steps, extra)
+    assert plan.ids == ("a.x", "z.mod", "k.mod", "b.x", "c.x", "m.mod")
     clock = StageClock()
     plan.run(None, None, clock)
     assert log == list(plan.ids) and list(clock.stage_ms) == ["one", "two"]
@@ -394,3 +395,50 @@ def test_jobs_cannot_touch_what_they_did_not_name():
         waves([job(dict, jid="a"), job(dict, jid="b")])
     with pytest.raises(RegistrationError, match="wait for each other"):
         waves([job(dict, ("b",), ("a",), "a"), job(dict, ("a",), ("b",), "b")])
+
+
+# --- conditions as data ----------------------------------------------------------------------------------
+
+READ = {"day": Reader(lambda s, c, of: s["day"], int, is_date=True), "gold": Reader(lambda s, c, of: s["gold"][c], float),
+        "knows": Reader(lambda s, c, of: of["id"] in s["known"], bool, {"id": str})}
+
+
+def _is(name, op, value, **of):
+    return {"read": name, "is": op, "value": value, **({"of": of} if of else {})}
+
+
+def test_a_condition_reads_the_state_and_gives_one_answer():
+    state = {"day": 5, "gold": [10.0, 1.0], "known": {"fire"}}
+    c = {"all": [_is("gold", ">=", 5), {"any": [_is("knows", "==", True, id="wheel"), {"not": _is("knows", "==", False, id="fire")}]}]}
+    assert condition_error(c, READ) == "" and [holds(c, READ, state, i) for i in (0, 1)] == [True, False]
+
+
+@pytest.mark.parametrize("c", [
+    None, [], {}, {"all": []}, {"all": {}, "any": []}, {"xor": []}, _is("silver", "==", 1), _is("gold", "~", 1), _is("gold", ">", "1"),
+    _is("gold", ">", float("nan")), _is("knows", ">", True, id="x"), _is("knows", "==", True), _is("knows", "==", True, id=3),
+    _is("gold", ">", 1, id="x"), {**_is("gold", ">", 1), "run": "x"}, {"not": [_is("gold", ">", 1)]}, _is(["gold"], ">", 1)])
+def test_a_condition_that_cannot_be_asked_is_named(c):
+    assert condition_error(c, READ)
+
+
+@pytest.mark.parametrize("c,forced", [
+    (_is("day", ">", 9), True), (_is("gold", ">", 9), False), ({"not": _is("day", ">", 9)}, True), ({"not": _is("gold", ">", 9)}, False),
+    ({"all": [_is("day", ">", 9), _is("gold", ">", 9)]}, False), ({"any": [_is("day", ">", 9), _is("gold", ">", 9)]}, True),
+    ({"not": {"all": [_is("day", ">", 9), _is("gold", ">", 9)]}}, True),  # before day 9 it is true whatever the gold is
+    ({"all": [_is("day", ">", 9), _is("day", "<", 20)]}, True)])
+def test_what_a_date_alone_would_force_is_found(c, forced):
+    assert date_alone(c, READ) is forced
+
+
+def test_a_list_changed_without_leave_is_put_back():
+    class State:
+        def __init__(self):
+            self.queue, self.notes = [{"a": 1}], {"x": [1]}
+
+    s = State()
+    queue = s.queue
+    with pytest.raises(WriteDenied, match="notes, queue"):
+        with WriteGuard(s, frozenset(), "test"):
+            s.queue[0]["a"] = 2
+            s.notes["x"].append(2)
+    assert s.queue is queue and s.queue == [{"a": 1}] and s.notes == {"x": [1]}
