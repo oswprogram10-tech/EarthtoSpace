@@ -116,6 +116,7 @@ def load_scenario_into_state(
     m5b_settlement: bool | str | None = None,
     m5b_power: bool | None = None,
     m5b_combined: bool | None = None,
+    m5b_staffing_cash: str | None = None,
     m5c_delivery: bool | None = None,
     resource_discovery: bool | None = None,
     resource_data: str | Path | None = None,
@@ -613,6 +614,11 @@ def load_scenario_into_state(
     from game.economy.delivery_settlement import maybe_enable as _delivery_maybe_enable
 
     _delivery_maybe_enable(state, m5c_delivery, str(raw.get("scenario_id", "")))
+    # ETS-M5B-BENNU-CASH-STAFFING-COMPARE-R1: two experimental rules to be compared (OFF unless m5b_staffing_cash=... or
+    # ETS_M5B_STAFFING_CASH=staffing|cash|both); last, because they are never combined with any setting above
+    from game.economy.staffing_cash import maybe_enable as _sc_maybe_enable
+
+    _sc_maybe_enable(state, m5b_staffing_cash, str(raw.get("scenario_id", "")))
     return state
 
 

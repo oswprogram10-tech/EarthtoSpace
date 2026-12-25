@@ -47,6 +47,7 @@ from game.economy import life_support_account as _ls_account
 from game.economy import procurement_check as _procurement
 from game.economy import delivery_settlement as _delivery
 from game.economy import power_rules as _power_rules
+from game.economy import staffing_cash as _staffing_cash
 from game.economy import relief_pilot as _relief_mod
 from game.economy.relief_pilot import view as _relief_view
 from game.history.civil_journal import ENTRY_TITLE as _JOURNAL_TITLE, view as _journal_view
@@ -1688,7 +1689,7 @@ def build_state_diff(
         resources=_resources_view(st) if st.m46_resources else None,
         edit_facts=edit_facts,
         polity=_polity.safe_view(st, p_cid) if _polity.enabled() else None,  # ETS-M5C: read-only, opt-in
-        power_rules=_power_rules.status_text(st),
+        power_rules=_power_rules.status_text(st) or _staffing_cash.status_text(st),  # never both on
         life_support=MappingProxyType(_ls_account.accounts(st, p_cid)),
         delivery=_delivery.views(st, p_cid),
     )

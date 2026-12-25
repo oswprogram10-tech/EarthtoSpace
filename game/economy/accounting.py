@@ -21,6 +21,7 @@ from game.core.constants import (
 )
 from game.core.indexes import SpatialIndex
 from game.core.state import SimState
+from game.economy import staffing_cash as _staffing_cash
 from game.population import income_ledger as IL
 
 # TODO(balance): public spending (government transfers to pops, HANDOFF §2 #1).
@@ -304,6 +305,7 @@ def _stage7_compute_pnl_parallel(
     bldg_min_input_ratio: np.ndarray,
     bldg_prev_tick_actual_output: np.ndarray,
     bldg_lost_out: np.ndarray,
+    cash_hold: int,
 ) -> None:
     """Parallel per-building PnL, reserve retention, and bankruptcy state transitions."""
     for b in prange(n_buildings):
@@ -363,14 +365,16 @@ def _stage7_compute_pnl_parallel(
         if net_profit > 0.0 and not unpaid_wage_shortfall:
             bldg_deficit_streak[b] = 0
             bldg_insolvent_streak[b] = 0
+            # Experiment (game.economy.staffing_cash, OFF = 0): below the wage-cut line the profit stays in the facility
+            hold = cash_hold != 0 and bldg_max_reserve[b] > 0.0 and bldg_cash_reserve[b] < 0.25 * bldg_max_reserve[b]
             retained = 0.0
             if bldg_cash_reserve[b] < bldg_max_reserve[b]:
                 retained = min(0.50 * net_profit, bldg_max_reserve[b] - bldg_cash_reserve[b])
             # Dividend cannot exceed cashReserve beyond retained buffer
             avail_for_div = max(0.0, bldg_cash_reserve[b] - retained)
-            dividend = min(net_profit - retained, avail_for_div)
+            dividend = 0.0 if hold else min(net_profit - retained, avail_for_div)
             bldg_cash_reserve[b] -= dividend
-            if float(bldg_employment_ratio[b]) < 1.0:
+            if float(bldg_employment_ratio[b]) < 1.0 and not hold:
                 bldg_wage_rate[b] *= 1.02
             bldg_is_bankrupt[b] = 0
         else:
@@ -543,6 +547,7 @@ def stage7_accounting_and_dividends(state: SimState) -> None:
         state.bldg_min_input_ratio,
         state.bldg_prev_tick_actual_output,
         bldg_lost_out,
+        _staffing_cash.cash_hold(state),
     )
     if pop_v2:
         from game.economy.income_v2 import stage7_distribute_v2

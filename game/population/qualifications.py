@@ -13,6 +13,7 @@ from game.core.constants import (
 )
 from game.core.indexes import SpatialIndex, build_csr
 from game.core.state import SimState
+from game.economy import staffing_cash as _staffing_cash
 from game.population import movement_ledger as _moves
 
 
@@ -70,6 +71,7 @@ def stage8_qualifications_and_hiring_kernel(
     mv_n: np.ndarray,
     mv_cash: np.ndarray,
     mv_count: np.ndarray,
+    even_hiring: int,
 ) -> None:
     """Strictly serial RegionNode.id barrier for qualification transitions & descending-wage hiring.
 
@@ -206,7 +208,7 @@ def stage8_qualifications_and_hiring_kernel(
             take = min(min(idle, tot_vac), room)
             room -= take
             left = take
-            for pass_i in range(2):
+            for pass_i in range(1 if even_hiring != 0 else 2):
                 for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
                     b = reg_bldg_idx[_ix]
                     if left <= 0:
@@ -225,6 +227,28 @@ def stage8_qualifications_and_hiring_kernel(
                         bldg_employed_by_prof[b, prof] += h
                         left -= h
                         any_hire = True
+            # Experiment (game.economy.staffing_cash, OFF = 0; the rule of candidate 0669c2a): whoever the rounding left over
+            # goes, one at a time, where the largest share of this profession's jobs is open (ties: lowest building index)
+            # instead of to the first building in index order.
+            while even_hiring != 0 and left > 0:
+                best = -1
+                best_v = 0
+                best_s = 1
+                for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
+                    b = reg_bldg_idx[_ix]
+                    if bldg_region_id[b] != r or bldg_level[b] <= 0 or bldg_is_bankrupt[b] != 0 or float(bldg_throttle[b]) <= 1e-6:
+                        continue
+                    s = int(bldg_job_slots[b, prof])
+                    v = s - int(bldg_employed_by_prof[b, prof])
+                    if v > 0 and (best < 0 or v * best_s > best_v * s):  # v / s > best_v / best_s, in integers
+                        best = b
+                        best_v = v
+                        best_s = s
+                if best < 0:
+                    break
+                bldg_employed_by_prof[best, prof] += 1
+                left -= 1
+                any_hire = True
             room += left
         if any_hire:
             for _ix in range(reg_bldg_ptr[r], reg_bldg_ptr[r + 1]):  # M4-0 CSR: same members, same order
@@ -558,6 +582,7 @@ def stage8_qualifications_and_hiring(state: SimState) -> None:
         mv_n,
         mv_cash,
         mv_count,
+        _staffing_cash.even_hiring(state),
     )
     led = _moves.current(state)
     if led is not None:

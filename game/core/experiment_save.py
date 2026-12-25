@@ -120,6 +120,12 @@ def is_endgame_payload(payload: Any) -> bool:
 
 def _state_context_of(core) -> ExperimentContext:
     st = getattr(core, "state", None)
+    sc = getattr(st, "m5b_staffing_cash", None) if st is not None else None
+    if sc:
+        # ETS-M5B-BENNU-CASH-STAFFING-COMPARE-R1: opens only the saves of the same scenario, map and rules
+        from game.economy.staffing_cash import context_kind as _sc_kind
+
+        return ExperimentContext(True, str(sc.get("scenario_id", "")), str(st.geo_map_id), _sc_kind(st))
     d = getattr(st, "pol21", None) if st is not None else None
     if not d:
         farm = getattr(st, "m43_farm", None) if st is not None else None
