@@ -1,0 +1,47 @@
+week,week_end,uid,good,amount,leg,of,edge,event,row,next_arrival,destination,store_before,store_limit,stored
+2833,2834,90558,ice,1000.0,1,3,5,sent from earth_idn_biak,67,2834,asteroid_psyche,,,
+2834,2835,90596,propellants,1200.0,1,2,2,sent from earth_eur_kourou,23,2835,mars_arcadia,,,
+2834,2835,90601,ice,597.9311,1,3,5,sent from earth_idn_biak,82,2835,asteroid_psyche,,,
+2834,2835,90610,ice,243.4665,1,3,1,sent from earth_chi_wenchang,113,2835,asteroid_psyche,,,
+2843,2844,90855,food,754.7716,1,3,5,sent from earth_idn_biak,4,2844,asteroid_psyche,,,
+2855,2856,91129,ice,1200.0,1,2,2,sent from earth_eur_kourou,37,2856,mars_arcadia,,,
+2855,2856,91132,ice,1000.0,1,3,5,sent from earth_idn_biak,47,2856,asteroid_psyche,,,
+2866,2867,91398,fuel,301.5,1,3,3,sent from earth_ini_shriharikota,55,2867,asteroid_ceres,,,
+2897,2898,92220,food,767.2561,1,3,3,sent from earth_ini_shriharikota,42,2898,asteroid_ceres,,,
+2902,2903,90855,food,754.7716,2,3,13,waits for the leg,4,,asteroid_psyche,300.0,1500.0,
+2902,2903,90596,propellants,1200.0,2,2,13,waits for the leg,23,,mars_arcadia,464.0,2000.0,
+2902,2903,91129,ice,1200.0,2,2,13,waits for the leg,37,,mars_arcadia,3828.1398,8000.0,
+2902,2903,92220,food,767.2561,2,3,13,waits for the leg,42,,asteroid_ceres,625.4552,1500.0,
+2902,2903,91132,ice,1000.0,2,3,13,waits for the leg,47,,asteroid_psyche,1117.6,2500.0,
+2902,2903,91398,fuel,301.5,2,3,13,waits for the leg,55,,asteroid_ceres,763.5,1200.0,
+2902,2903,90558,ice,1000.0,2,3,13,boards the leg,67,2910,asteroid_psyche,1117.6,2500.0,
+2902,2903,90601,ice,597.9311,2,3,13,waits for the leg,82,,asteroid_psyche,1117.6,2500.0,
+2902,2903,90610,ice,243.4665,2,3,13,waits for the leg,113,,asteroid_psyche,1117.6,2500.0,
+2903,2904,90610,ice,243.4665,2,3,13,boards the leg,113,2911,asteroid_psyche,1092.0,2500.0,
+2904,2905,90596,propellants,1200.0,2,2,13,boards the leg,23,2912,mars_arcadia,412.8,2000.0,
+2905,2906,90601,ice,597.9311,2,3,13,boards the leg,82,2913,asteroid_psyche,1040.8,2500.0,
+2906,2907,90855,food,754.7716,2,3,13,boards the leg,4,2914,asteroid_psyche,300.0,1500.0,
+2907,2908,91129,ice,1200.0,2,2,13,boards the leg,37,2915,mars_arcadia,3593.7398,8000.0,
+2908,2909,91132,ice,1000.0,2,3,13,boards the leg,47,2916,asteroid_psyche,964.0,2500.0,
+2909,2910,91398,fuel,301.5,2,3,13,boards the leg,55,2917,asteroid_ceres,732.0,1200.0,
+2910,2911,90558,ice,1000.0,3,3,16,boards the leg,67,2916,asteroid_psyche,912.8,2500.0,
+2911,2912,92220,food,767.2561,2,3,13,boards the leg,42,2919,asteroid_ceres,434.3042,1500.0,
+2911,2912,90610,ice,243.4665,3,3,16,waits for the leg,113,,asteroid_psyche,887.2,2500.0,
+2912,2913,90596,propellants,1200.0,2,2,13,landed,23,,mars_arcadia,351.2,2000.0,1200.0
+2912,2913,90610,ice,243.4665,3,3,16,boards the leg,113,2918,asteroid_psyche,861.6,2500.0,
+2913,2914,90601,ice,597.9311,3,3,16,boards the leg,82,2919,asteroid_psyche,836.0,2500.0,
+2914,2915,90855,food,754.7716,3,3,16,boards the leg,4,2920,asteroid_psyche,300.0,1500.0,
+2915,2916,91129,ice,1200.0,2,2,13,landed,37,,mars_arcadia,3629.1809,8000.0,1200.0
+2916,2917,91132,ice,1000.0,3,3,16,waits for the leg,47,,asteroid_psyche,759.2,2500.0,
+2916,2917,90558,ice,1000.0,3,3,16,landed,67,,asteroid_psyche,759.2,2500.0,1000.0
+2917,2918,91398,fuel,301.5,3,3,15,waits for the leg,55,,asteroid_ceres,696.0,1200.0,
+2918,2919,90610,ice,243.4665,3,3,16,landed,113,,asteroid_psyche,1735.4025,2500.0,243.4665
+2919,2920,92220,food,767.2561,3,3,15,waits for the leg,42,,asteroid_ceres,300.0,1500.0,
+2919,2920,90601,ice,597.9311,3,3,16,landed,82,,asteroid_psyche,1953.2689,2500.0,546.7311
+2920,2921,90855,food,754.7716,3,3,16,landed,4,,asteroid_psyche,300.0,1500.0,754.7716
+2943,2944,91398,fuel,301.5,3,3,15,boards the leg,55,2949,asteroid_ceres,579.0,1200.0,
+2944,2945,92220,food,767.2561,3,3,15,boards the leg,42,2950,asteroid_ceres,300.0,1500.0,
+2949,2950,91398,fuel,301.5,3,3,15,landed,55,,asteroid_ceres,552.0,1200.0,603.0
+2950,2951,92220,food,767.2561,3,3,15,landed,42,,asteroid_ceres,300.0,1500.0,767.2561
+2958,2959,91132,ice,1000.0,3,3,16,boards the leg,47,2964,asteroid_psyche,1541.6453,2500.0,
+2964,2965,91132,ice,1000.0,3,3,16,landed,47,,asteroid_psyche,1388.0453,2500.0,1000.0

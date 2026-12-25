@@ -1,0 +1,18 @@
+week,week_end,uid,good,amount,leg,of,edge,event,row,next_arrival,destination,store_before,store_limit,stored
+2855,2856,91132,ice,1000.0,1,3,5,sent from earth_idn_biak,47,2856,asteroid_psyche,,,
+2866,2867,91398,fuel,301.5,1,3,3,sent from earth_ini_shriharikota,55,2867,asteroid_ceres,,,
+2897,2898,92220,food,767.2561,1,3,3,sent from earth_ini_shriharikota,42,2898,asteroid_ceres,,,
+2902,2903,92220,food,767.2561,2,3,13,waits for the leg,42,,asteroid_ceres,625.4552,1500.0,
+2902,2903,91132,ice,1000.0,2,3,13,waits for the leg,47,,asteroid_psyche,1117.6,2500.0,
+2902,2903,91398,fuel,301.5,2,3,13,waits for the leg,55,,asteroid_ceres,763.5,1200.0,
+2906,2907,91132,ice,1000.0,2,3,13,boards the leg,42,2914,asteroid_psyche,1015.2,2500.0,
+2907,2908,92220,food,767.2561,2,3,13,boards the leg,47,2915,asteroid_ceres,518.9959,1500.0,
+2907,2908,91398,fuel,301.5,2,3,13,boards the leg,55,2915,asteroid_ceres,741.0,1200.0,
+2914,2915,91132,ice,1000.0,3,3,16,boards the leg,42,2920,asteroid_psyche,810.4,2500.0,
+2915,2916,92220,food,767.2561,3,3,15,waits for the leg,47,,asteroid_ceres,349.8922,1500.0,
+2915,2916,91398,fuel,301.5,3,3,15,waits for the leg,55,,asteroid_ceres,705.0,1200.0,
+2920,2921,91132,ice,1000.0,3,3,16,landed,42,,asteroid_psyche,665.8025,2500.0,1000.0
+2943,2944,92220,food,767.2561,3,3,15,boards the leg,47,2949,asteroid_ceres,300.0,1500.0,
+2944,2945,91398,fuel,301.5,3,3,15,boards the leg,55,2950,asteroid_ceres,574.5,1200.0,
+2949,2950,92220,food,767.2561,3,3,15,landed,47,,asteroid_ceres,300.0,1500.0,767.2561
+2950,2951,91398,fuel,301.5,3,3,15,landed,55,,asteroid_ceres,547.5,1200.0,603.0
