@@ -1,0 +1,242 @@
+﻿ID,분야,항목,상태,다음 담당,소스 근거,설명
+AG-0001,1 정치·법률·이념,3.1.1 | 인구 변천·출생·사망·연령 구조 후속 설계 범위 확정,부분,A,"game/population/lifecycle.py::birth ; game/population/movement_ledger.py::BIRTH, DEATH ; !cohort_age",출생·사망·이동은 코호트 단위로 실제 계산. 연령 구조·은퇴·가족은 없음
+AG-0002,1 정치·법률·이념,3.1.2 | 인구·도시·문화·종교 통합 심층 토론 (P01~P09),이관,A,"game/core/loader.py::p.get(""religion"", 0)",POP에 문화·종교 번호 칸은 있지만 1836·1957·2035 자료 모두 값이 비어 0으로 들어감
+AG-0003,1 정치·법률·이념,3.1.2-P01 | P01 역사적 등록부 및 초기 인구: 1836/1957/2035 실제 자료로 문화·언어·종교 등록부 구축,이관,A,"game/core/loader.py::p.get(""culture"", 0) ; game/population/lifecycle.py::""pop_culture"", ""pop_religion""",칸과 저장·이동 보존은 있음. 등록부와 실제 자료는 세 시나리오 모두 없음(모든 POP이 0번)
+AG-0004,1 정치·법률·이념,3.1.2-P02 | P02 문화 변화: 동화·융화·분리·복합 정체성·부흥 경로 설계,이관,A,!assimilat ; game/core/state.py::pop_culture,문화 번호를 바꾸는 규칙 없음
+AG-0005,1 정치·법률·이념,3.1.2-P03 | P03 종교 변화: 소속/신앙 강도 구분 및 개종·세속화 등 경로,이관,A,!secular,개종·세속화 규칙 없음. 성직자 급여 부담(A11 법)만 있음
+AG-0006,1 정치·법률·이념,3.1.2-P04 | P04 신흥종교의 동적 탄생: 신규 종교/교파 UID 등록 및 확산·쇠퇴 경로,이관,A,!new_religion,종교 번호를 새로 만드는 경로 없음
+AG-0007,1 정치·법률·이념,3.1.2-P05 | P05 종교기관과 문화 조직: 기관 계정·서비스 비용/공급 연결,부분,A,game/economy/income_v2.py::A11,"종교기관 계정은 없음. 성직자 공공 급여의 국가 부담 비율만 A11 법에 연결(정치 시험 설정, 기본 꺼짐)"
+AG-0008,1 정치·법률·이념,"3.1.2-P06 | P06 미래 우주 문화 및 신앙: 복합 정체성·신규 우주 문화 후보, 가상 종교 소재",후보,A,!space_culture,가상 종교·우주 문화 소재는 채택 전
+AG-0009,1 정치·법률·이념,3.1.2-P07 | P07 플레이어/AI 개입: 자율 발생+간접 영향+조건부 직접 제안 혼합 방식,이관,A,!culture_policy,플레이어·AI 개입 명령 없음
+AG-0010,1 정치·법률·이념,3.1.2-P08 | P08 데이터·성능: 희소 보존·48코호트 한도 대안·UID/원자적 보존,부분,A,game/core/constants.py::MAX_POP_GROUPS_PER_REGION ; game/population/movement_ledger.py::HOLD,지역당 48코호트 한도와 이동 보존 기록은 있음. 희소 보존·문화 UID는 없음
+AG-0011,1 정치·법률·이념,3.1.2-P09 | P09 심층 토론 산출물 및 게이트: 산출물 5종 및 검토·승인 게이트,이관,A,!culture_media,설계 산출물 게이트(코드 아님). 문화 규칙 자체가 코드에 없음
+AG-0018,1 정치·법률·이념,CM-06 | CULTURE-MEDIA-01 미디어 조직 및 편집권,이관,A,!editorial,언론사·편집권 없음
+AG-0019,1 정치·법률·이념,CM-07 | CULTURE-MEDIA-01 정보 접근과 여론,이관,A,!public_opinion,여론 상태 없음
+AG-0020,1 정치·법률·이념,CM-08 | CULTURE-MEDIA-01 언론 정책·검열·선전·허위 정보,부분,C,"data/politics/laws.json::a09_censorship ; data/politics/law_support_2_1c.json::""category"": ""A09""",A09 언론법은 등록만 되어 있고 효과는 잠김(LOCKED)
+AG-0028,1 정치·법률·이념,Round 2X (8.3.45) | 법률 다양성 확장 검토 및 A/B 우선 후보 등록,후보,C,data/politics/laws.json::law.a01_republic,코드에는 40범주·157선택지만 있음. 확장분은 채택 원장에서 다룸
+AG-0029,1 정치·법률·이념,"Round 2D | Round 2D 설계 (구조 방향 15+8, D+ G2 후보) / 식민지·우주·미래 D01~D10 34개 선택지 상세 명세, 환경 효과 및 D06 licensed 호환 변경 후보 검토 / 미래·우주 34종 법률 D+ 설계",부분,C,data/politics/laws.json::d07_controlled ; game/politics/laws.py::LAW_OPTION_BY_ID,"D01~D10 선택지는 등록됨. 효과는 D02~D06 기존 기능만, D07~D10은 값만 있음"
+AG-0038,1 정치·법률·이념,Round 2B | 경제·산업 B01~B08 34개 선택지의 영구 ID·해금·실제 권한/효과·비용·4종 집행/전환·효과축·AI/UI·테스트 및 활성 게이트 명세,부분,C,game/politics/permissions.py::perm ; data/politics/economic_permissions.json::b01_traditional,B01 권한 행렬과 B06 무역은 작동. 나머지 B 범주는 등록만
+AG-0039,1 정치·법률·이념,Round 2C | 사회·복지·안보 C01~C11 43개 선택지 상세 명세,부분,C,data/politics/laws.json::c03_hour_limits,C 범주는 등록만 되어 있고 효과 처리기가 없음
+AG-0040,1 정치·법률·이념,"Round 2E | 전체 157 호환/통합 및 36×157(5,652셀) 통합 컴파일, IDEO-05 완료 / 기존 157종 통합(36×157=5,652셀) / D+ 결과의 5652셀 통합 검증",부분,C,game/politics/r2e_static.py::R2E_ZIP_SHA256,"5,652셀 읽기·검사 코드는 있음. 승인 ZIP은 저장소 밖이라 이 환경에서 미검증"
+AG-0041,1 정치·법률·이념,"M4-3 기술·해금 매핑 | 실제 124기술 ID·사회/헌정 해금 및 법률·이념 발현 조건 매핑, 레거시 우회 차단",부분,C,game/tech_design_registry.py::validate_ ; data/tech/m43_design_registry_124.json::review_key,124기술은 설계 등록부(도구·시험용). 실행 기술은 20개
+AG-0044,1 정치·법률·이념,M4-4 정치운동·헌정 위기·이념 외교 | 정치운동·위기 정부·헌정 개편(복수 패키지)·이념 외교·협상/규제·정권 전환,부분,C,game/politics/civil_transition.py::DEADLOCK ; game/diplomacy/ideology_diplomacy.py::Score_a,정치운동·헌정 개편·이념 외교가 시험 설정으로 있음(기본 꺼짐)
+AG-0046,1 정치·법률·이념,M4-6 정당·선거·위헌 심사·전체 AI | 정당/선거/합당/연정/조직 지원·위헌 심사·6제도·전체 AI/UI·역사 이념·성능/장기 검증,부분,C,game/politics/registry.py::slot ; data/politics/institutions.json::inst_education ; !\belection\b,정당·선거·위헌심사는 없음. 6제도는 등록만
+AG-0047,1 정치·법률·이념,M5 미래 이념·우주 권리 | 미래 10이념·우주 권리/기업·자동화/증강/연방·D07~D10 심화,부분,C,game/politics/polity_foundation.py::m5c. ; data/politics/ideologies.json::ideo.monarchism,이념 36종과 우주 기업·연방·노동권의 읽기 전용 정의만 있음(기본 꺼짐)
+AG-0048,1 정치·법률·이념,이념 외교 계수 | 외교 행동별 이념 가중치·비용 계수 확정,부분,C,data/diplomacy/ideology_diplomacy_m44.json::weight ; game/diplomacy/ideology_diplomacy.py::8.3.29,행동별 계수가 시험 설정 자료로 있음(기본 꺼짐)
+AG-0049,1 정치·법률·이념,"효용 입력 연결·장기 민감도 | S_i·x, M/D/R, ΔOrg, Exposure의 데이터 연결과 politics_balance 장기 민감도 검증",부분,C,data/politics/politics_balance.json::unused_initial_values,입력 일부가 아직 연결되지 않음(자료가 스스로 '미사용 초기값'으로 표시)
+AG-0050,1 정치·법률·이념,D+ 보류 순위 관계 | 역사적 다양성으로 절대 우열을 고정하지 않은 순위 관계 처리,부분,C,data/politics/r2a_dplus/ranking_constraints.json::constraint ; game/politics/political_preferences.py::NO_STANCE,A군 순위 관계 자료와 '입장 없음' 처리가 있음
+AG-0052,1 정치·법률·이념,정치·이념 성능 실측 | 엔진 10ms·IG 0.8ms·이념 0.5ms·정치 추가 평균 1ms(잠정) 실측,부분,E,game/core/engine.py::stage ; tools/bench_scale.py::p99,틱·단계별 시간은 잴 수 있음. 정치 부분만 따로 잰 기준은 없음
+AG-0053,1 정치·법률·이념,"Round 2X | 실제 역사·국가·창작물의 독특한 제도를 발굴해 기존 40/157 이후 법률 확장 후보를 채택·통합·보류·제외 검토 / 확장 의제(X-A01~05, X-GOV-01 선거/헌정·관료 등용법 후보 등)",후보,C,!sortition,채택 전
+AG-0054,1 정치·법률·이념,X-A01 | 합의제 행정부(A02 추가 선택지 후보): 복수 집정관의 공동 의사결정·신임·교착·교체,후보,C,!consul,채택 전
+AG-0055,1 정치·법률·이념,X-A02 | 국민발안·국민투표(독립 카테고리 후보): 대표 선출권과 직접 입법권 분리,후보,C,!referendum,채택 전
+AG-0056,1 정치·법률·이념,X-A03 | 직능 대표 의회(A03 추가 선택지 후보): 직업·산업·노조 기반 대표,후보,C,!vocational,채택 전
+AG-0057,1 정치·법률·이념,X-A04 | 관료 등용법(독립 카테고리 후보): 세습/후원/시험/전문 관료 임용,후보,C,!civil_service,채택 전(9개 우선 검토 대상)
+AG-0058,1 정치·법률·이념,X-A05 | 선거 방식(독립 카테고리 후보): 다수/비례/혼합 및 지지→의석 변환,후보,C,!electoral,채택 전(9개 우선 검토 대상)
+AG-0064,1 정치·법률·이념,A군 추가 탐색(추첨 시민의회·전문가 집정제·복수 법체계·비상권한 통제·비영토 시민권) | A군 추가 제도 탐색,후보,C,!sortition,채택 전
+AG-0067,1 정치·법률·이념,3.1.2 연계 문화·종교 확장 후보 | 공용어·문화 정책·토착 공동체 권리·종교기관 재정·국적 취득·우주 정체성 등 LAW EXPANSION CANDIDATE,후보,C,!official_language,채택 전
+AG-0068,1 정치·법률·이념,LEC-01 | 공익/가족 신탁,후보,B,!family_trust,채택 전
+AG-0069,1 정치·법률·이념,LEC-02 | 호혜 노동(자발적 교환·공동체 의무·국가 강제 부역 분리),후보,C,!reciprocal,채택 전
+AG-0070,1 정치·법률·이념,LEC-03 | 자연물 법인격,후보,C,!legal_personhood_nature,채택 전
+AG-0071,1 정치·법률·이념,LEC-04 | 거주 등록,후보,C,!residence_registration,채택 전
+AG-0072,1 정치·법률·이념,LEC-05 | 속인법(복수 법체계 후보에 병합),후보,C,!personal_law,채택 전
+AG-0073,1 정치·법률·이념,LEC-06 | 감가 화폐(금융 상세 설계 정책 연구),후보,B,!demurrage,채택 전
+AG-0074,1 정치·법률·이념,"LEC-07 | 생명유지(D04 기존 구조 분리, 별도 카테고리 우선 제외)",부분,C,game/politics/laws.py::law.ls_public_guarantee ; game/economy/delivery_settlement.py::supply contract,D04 생명유지 보장법과 공급 계약(시험 설정)이 이미 있음. 별도 범주는 만들지 않음
+AG-0077,1 정치·법률·이념,LEC-09b | 이차 투표(X-A05 연계 별도 연구),후보,C,!quadratic_vot,채택 전
+AG-0079,1 정치·법률·이념,"LEC-11 | AI 통치(현행 범위 구현 보류, 후기 확장 연구)",후보,C,!ai_rule,설계가 보류로 둠
+AG-0080,1 정치·법률·이념,"N01~N10 / O01~O07 / I01~I19 / X01~X07(Claude 2X 1차) | Claude 독립 확장 조사 후보의 통합·중복 제거(신규 카테고리 N, 기존 선택지 O, 통합 I, 제외 X)",후보,C,!sortition,통합·중복 제거가 먼저인 후보 목록
+AG-0081,1 정치·법률·이념,Round 2C 공통 인구 권리 구조(U-2X-01 / H-Legal) | 신분·강제노동·국적·거주·고용/후원·채무·사법/구금의 독립 의미와 병존·관할별 권리 정의,부분,C,data/politics/laws.json::c01_abolished ; data/politics/laws.json::a08_descent,신분·노예제·시민권 범주는 등록만. 사람별 권리 상태 없음
+AG-0082,1 정치·법률·이념,Round 2C C군 D+ (C01~C11 43선택지×36이념=1548셀) | C군 정적 D+ 데이터 설계·검증,부분,C,"game/politics/r2e_static.py::int8[36, 157]",C군은 통합 셀 자료의 일부로 읽을 수 있음(승인 ZIP 필요)
+AG-0083,1 정치·법률·이념,"LEC-12~16 | 해방 배상/이행기 정의, 길드/직능 면허, 가족/혼인/행위능력, 망명/난민, 알고리즘 감시/디지털 신원 확장 백로그",후보,C,!asylum,채택 전
+AG-0084,1 정치·법률·이념,"LEC-C2C-01~10 | 출생 신분/국적, 관할 인정, 해방 이행, 계약 형사 제재, 교육 접근, 노동 등록, 병역 대리/면제, 구빈원/정주, 보험 기여, 고용 보장 후보",후보,C,!workhouse,채택 전
+AG-0085,1 정치·법률·이념,X-GOV-01 | 비국가적·비전통적 통치 체제(무정부주의 연합·평의회·기업패권·기술관료·AI 통치·우주 자치 연합) 표현,후보,C,!anarch,채택 전
+AG-0086,1 정치·법률·이념,X-IDEO-01 | 역사적 이념 다양성(자유지상주의·시장사회주의·분배주의 등) 독립 후보 검토,후보,C,"data/politics/ideologies.json::""ordinal"": 0",이념은 36종 고정. 새 이념은 채택 전
+AG-0087,1 정치·법률·이념,X-IDEO-02 | 기존 이념 하위 분파 검토,후보,C,data/politics/ideologies.json::families,계열(family)만 있고 하위 분파 없음
+AG-0088,1 정치·법률·이념,X-IDEO-03 | 교차 성향/복합 이념(배타적 분류 강제 않는 특성),후보,C,data/politics/ideologies.json::tags,성향 표시(tag)만 있음
+AG-0089,1 정치·법률·이념,X-IDEO-04 | 동적 이념 탄생 및 분화,후보,C,!ideology_birth,채택 전
+AG-0090,1 정치·법률·이념,X-IDEO-05 | 정당/정치운동 독자 강령(이념과 정당·운동 분리),후보,C,!party_platform,채택 전
+AG-0091,1 정치·법률·이념,X-IDEO-06 | 미래 및 SF 이념/체제 후보(추상적 제도 문제에서 독자 후보 도출),후보,C,!ideo\.sf_,채택 전
+AG-0092,1 정치·법률·이념,X-IDEO-07 | 이념 구조·D+ 확장 및 성능,후보,C,game/politics/ideology_compiler.py::def ,현재 36종 기준 컴파일러만 있음
+AG-0156,1 정치·법률·이념,3.1.1~3.1.2 | 인구·도시·문화·종교 심층 토론,이관,A,game/population/lifecycle.py::turmoil,토론 항목. 근거는 AG-0001~0011과 같음
+AG-0157,1 정치·법률·이념,P08 | 권리회복 초과/가변 희소·안전 재개·경보 실측,부분,A,game/population/income_ledger.py::def ,실제 소득 기록은 있음(정치 시험 설정). 권리회복·가변 희소는 없음
+AG-0181,1 정치·법률·이념,UD-03 (D06/D07 레거시 매핑 변경) | licensed + d07_active 신규 V2 후보로 D06/D07 레거시 매핑 변경 검토,부분,C,"game/politics/registry.py::Mirror a legacy composite law ; data/politics/laws.json::""licensed""",기존 테라포밍 법을 D06+D07로 나누는 연결은 있음. V2 후보 변경은 미적용
+AG-0182,1 정치·법률·이념,UD-07 (D02 최종 축) | D02 ownership/coordination 최종 축 결정,이관,C,data/politics/laws.json::space_ppp,D02는 1.0의 네 선택지 그대로. 소유·조정 축 분리 없음
+AG-0183,1 정치·법률·이념,UD-09 (규칙 버전 구현) | 단일 시뮬레이션 규칙 버전 방향의 구현,부분,E,game/content/saves.py::SaveKind ; game/economy/power_rules.py::RULES_VERSION,시험 설정마다 규칙 버전이 있고 E-01에서 모듈별 버전·이관이 생김. 게임 전체의 단일 규칙 버전은 없음
+AG-0184,1 정치·법률·이념,UD-10 (디지털 소유자 최종 인코딩) | 디지털 소유자 인코딩(H안: UID 정본 + 조밀 행 인덱스 파생 캐시) 확정,부분,C,game/core/owners.py::corp_id,영구 번호 정본 + 행 번호 파생 방식은 기업·건물·POP에 적용됨. 디지털 소유자는 없음
+AG-0185,1 정치·법률·이념,UD-11 (디지털 참정권) | 디지털 인격의 정치 참정 방식,이관,C,data/politics/laws.json::d10_digital_rights,D10 등록만
+AG-0186,1 정치·법률·이념,Round 2D 미확정 세부(12주 유예·시술별 허가·생명유지 계수·데이터 구조) | Round 2D 승인 방향의 수치·세부 확정,이관,D,data/politics/laws.json::d09_licensed,수치·세부 미확정
+AG-0187,1 정치·법률·이념,Round 2D D+ 정적 데이터·Round 2E 통합·2X | D+ 1224셀 설계·비교·독립 컴파일/검수 → 사용자 최종 정적 승인 → Round 2E 5652셀 통합 → 2X 확장 후보,부분,C,"game/politics/r2e_static.py::5,652",정적 통합 읽기 코드까지. 효과 연결 없음
+AG-0188,1 정치·법률·이념,C군 근거 후속 확인(역사 원문37·근거 큐59·P3 16·axis_basis 360) | C군 승인 후 남은 근거 확인·axis_basis 작성,이관,C,!axis_basis_c,자료 근거 확인 작업(코드 아님). 저장소에 근거 원문 없음
+AG-0189,1 정치·법률·이념,"POL-PAR-01 | 의회정치 및 동적 정치 저항 시스템: 법률 반대 강도와 표출 방식 구별, 국가 제도·상황·행위자 권력에 따른 대응 차이",부분,C,game/politics/civil_transition.py::tension ; game/politics/bills.py::DEADLOCKED,법안 반대·교착·운동은 시험 설정으로 있음. 의회 자체는 없음
+AG-0190,1 정치·법률·이념,"PAR-01 | 선거구·의석: 참정권·유권자·선거구·대표 방식·의석 배분, 선거 주기·임기/해산·보궐/비례 보정",이관,C,data/politics/laws.json::a04_adult_universal ; !constituency,"참정권은 등록만, 선거구·의석 없음"
+AG-0191,1 정치·법률·이념,"PAR-02 | 정당·계파: 복수 IG/이념 정당 조직, 계파·당론·이탈표·분열/합당을 집계 단위로 표현하는 대안 비교",이관,C,!\bfaction\b,정당·계파 없음
+AG-0192,1 정치·법률·이념,"PAR-03 | 연정·내각: 신임·임명, 장관직·공동 정책·예산 협약, 소수정부 외부 지지·신임공급 협약",이관,C,!coalition,연정·내각 없음
+AG-0193,1 정치·법률·이념,"PAR-04 | 입법기관: 단원/양원, 동의권/거부권, 상임위·수정안·심의·재심·정족수와 4단계 입법 연계",부분,C,game/politics/bills.py::DELIBERATION,발의→심의→지지 판정→승인 4단계는 있음(시험 설정). 단원·양원·위원회 없음
+AG-0194,1 정치·법률·이념,PAR-05 | 정부 책임: 예산안·신임/불신임·탄핵·정부 교체·해산/조기총선·과도/위기 정부,이관,C,!impeach,불신임·탄핵·해산 없음
+AG-0195,1 정치·법률·이념,PAR-06 | 제도적 입법 저항: 반대표·수정/재심·필리버스터·합법적 거부권/위헌심사·협상/철회,부분,C,game/politics/bills.py::WITHDRAWN,협상 실패·철회만 있음
+AG-0196,1 정치·법률·이념,PAR-07 | 동적 정치 저항: 법안별 D+ 선호와 별도로 정당성·신뢰·양극화·급진도 등으로 대응 후보 판단,부분,C,game/politics/civil_transition.py::PoliticalMovement,조직률·긴장으로 대응. 정당성·신뢰·양극화 상태 없음
+AG-0197,1 정치·법률·이념,"PAR-08 | 확대·완화: 의회·헌정·사회·행정·비헌정적 위기·혁명/내전/분리독립 경로 연결, 동시 발생·완화·협상",부분,C,game/politics/independence.py::ResolveIndependenceCommand ; game/politics/civil_transition.py::RESPONSES,독립 위기와 헌정 전환 경로만 있음. 혁명·내전 없음
+AG-0198,1 정치·법률·이념,PAR-09 | 헌정 신뢰·경험: 합법 절차 실효성·약속 이행 경험이 장기 신뢰·행동 선택에 미치는 영향,이관,C,!constitutional_trust,없음
+AG-0199,1 정치·법률·이념,"PAR-10 | AI/UI/검수: 5계층 AI·위임/승인 보호, 집계·희소 사건 처리, 결정론, 대표성·예산/원장·권한·저장·성능 검증",부분,C,game/ai/civil_ai.py::def ,정치운동 대응 AI 한 가지만 있음(시험 설정)
+AG-0200,1 정치·법률·이념,POL-GOV-01 | 정부 부처·장관·내각 및 행정 운영 시스템: 부처(조직)·내각(의사결정)·장관(책임자)·국가 제도(집행) 구별,이관,C,!ministry,부처·내각 없음
+AG-0201,1 정치·법률·이념,"GOV-01 | 부처 구성과 발전: 기능 우선 정의, 부처 신설·통합·분리·겸임·폐지 비교; 16개 명칭은 분류 후보",이관,C,!ministry,없음
+AG-0202,1 정치·법률·이념,"GOV-02 | 장관·정치적 직위: 인물/직위 ID, 소속·전문성·영향력·임명/해임/임기 표현 비교",이관,C,!appointment_term,인물·직위 기록 없음
+AG-0203,1 정치·법률·이념,"GOV-03 | 직업 관료제: 정치 임명 내각과 지속 집행 관료·전문 인력 분리, X-A04 관료 등용법 연계",이관,C,game/core/constants.py::PROF_BUREAUCRAT,관료 직업만 있음
+AG-0204,1 정치·법률·이념,GOV-04 | 실제 예산과 행정 역량: 부처 예산·지출·인력·시설과 기존 원장 연계,이관,C,!ministry_budget,부처 예산 없음
+AG-0205,1 정치·법률·이념,GOV-05 | 업무 분장·권한: 기존 실제 명령·기관 기능을 부처 담당 업무에 매핑,이관,C,game/content/orders/__init__.py::DESK,명령 26종의 등록부가 생겨 부처에 이어 붙일 자리는 있음
+AG-0206,1 정치·법률·이념,GOV-06 | 연정·장관직 배분: PAR-03/05 연계 내각 구성·협약,이관,C,!coalition,없음
+AG-0207,1 정치·법률·이념,GOV-07 | 내각 갈등과 정부 책임: 협의·사퇴·해임·개각·연정 탈퇴·불신임 경로,이관,C,!coalition,없음
+AG-0208,1 정치·법률·이념,GOV-08 | 국가 AI·부처 위임: 4모드·5계층 AI를 부처별 업무·예산·권한에 연결,부분,C,game/ai/controller.py::def ,5계층 AI의 실행 주기는 있음. 부처 위임 없음
+AG-0209,1 정치·법률·이념,GOV-09 | 다층 정부: 중앙·지방·자치·연방·종속국·행성/우주 거점 관할·위임,부분,C,game/politics/facility_rights.py::jurisdiction ; game/core/state.py::country_subject_of,지역별 법 예외·종속국은 있음. 지방정부 없음
+AG-0210,1 정치·법률·이념,"GOV-10 | 데이터·성능·저장·모딩·검수: 콘텐츠 정의와 국가별 상태 구별, 영구 ID·캐시, 검증 시나리오",부분,E,game/content/modules.py::class ModuleRuntime ; game/kernel/ids.py::def ,E-01이 정의(카탈로그)와 국가별 기록·버전 이관을 분리하는 자리를 만듦. 부처 콘텐츠 없음
+AG-0222,1 정치·법률·이념,R2D-DPLUS-04 | Round 2D D+ 승인 G2 입력을 최종 정본 후보로 패키징하고 독립 r6 컴파일·셀별 정확성·ABC 4428셀 불변·R1~R4·근거 추적·E1·릴리스 실패 복구 검증,부분,C,game/politics/r2e_static.py::R2E_ZIP_SHA256,검사 코드는 있음. 승인 ZIP이 저장소에 없어 미검증(HOLD)
+AG-0223,1 정치·법률·이념,"UD-DPLUS-TEXT 후속(미해결 근거·axis_basis360) | D+ 미해결 근거 10건 및 axis_basis360 과제, 미변경 관찰(민족주의·조합주의·국가산업주의 직할 착취 +1V 등) 추적",이관,C,data/politics/r2a_dplus/alaw_dplus_source.json::basis,A군 자료에만 근거 표기가 있음
+AG-0229,1 정치·법률·이념,Round 2B (B군 경제 효과) | B군 D+ 효과·신규 경제 모델 설계 병행,이관,B,"data/politics/law_support_2_1c.json::""category"": ""B05""",B05 등은 잠김. 효과 모델 없음
+AG-0230,1 정치·법률·이념,Round2A~2E 법률 상세 설계 | 기존 157 ID를 재사용한 법률 상세 설계를 M4-2.1A/B와 병행,기존,C,data/politics/laws.json::a01_hereditary_monarchy ; game/politics/registry.py::laws.json,157 ID가 그대로 등록·저장됨(설계 등록이 요구 범위)
+AG-0231,1 정치·법률·이념,Round2D (D06/D07 테라포밍 최종) | 테라포밍 복합 법 D06+D07 최종 처리,이관,D,game/politics/registry.py::terraforming,옛 복합 법의 분리 연결까지. 최종 처리 미정
+AG-0232,1 정치·법률·이념,APP-15 / UD-09 (미래 법률 규칙 버전) | 미래 법률 규칙 버전 결정 — B2-U02 수치 규약 설계가 선점하지 않도록 분리,이관,E,game/content/modules.py::version,모듈 단위 버전만 있음. 법률 규칙 전체의 버전 결정은 남음
+AG-0235,1 정치·법률·이념,A-N01 axis_basis / B2-ID-01 | 2.1A 정적 완료 차단 요소(axis_basis 누락·반정수 표현) 및 B2-ID-01 HOLD,부분,C,game/politics/r2e_static.py::A-N01 ; data/politics/r2a_dplus/vector_fallback_exceptions.json::ideo,반정수는 2배 정수로 해결. axis_basis 누락과 B2-ID-01은 HOLD
+AG-0015,2 경제·산업·기업,CM-03 | CULTURE-MEDIA-01 문화 산업 및 기업,이관,B,!cultural_industry,문화 산업·기업 없음
+AG-0025,2 경제·산업·기업,CM-13 | CULTURE-MEDIA-01 디지털 플랫폼·AI 창작·미래 문화,후보,B,!platform_company,채택 전
+AG-0030,2 경제·산업·기업,"ECON-CORP-01 | 공통 법인·IP·브랜드·플랫폼·서비스 원장 검토(CORP-11~18, SVC-01~06) / 국가와 구별되는 독립 경제 행위자(기업)의 탄생·성장·경쟁·쇠퇴·승계 설계",이관,B,game/core/state.py::corp_capital ; !\bbrand\b,기업은 번호·본사 국가·자본금만 있음. 탄생·성장 없음
+AG-0043,2 경제·산업·기업,"금융·소유·기업 원장 | B07 금융·은행/예금·대출·부채, 소유 이전, 기업 집중 원장 준비 후 관련 법률·금융 IG12 활성",이관,B,data/politics/laws.json::b07_central_bank ; !\bloan\b,금융 원장 없음(B07 잠김)
+AG-0059,2 경제·산업·기업,X-B01 | 분권적 참여계획경제(B01 여섯 번째 선택지 후보),후보,B,!participatory,채택 전
+AG-0060,2 경제·산업·기업,X-B02 | 기업 경영권법/노동자 공동결정(독립 카테고리 후보),후보,B,!codetermination,채택 전
+AG-0061,2 경제·산업·기업,X-B03 | 국부펀드 및 자원 배당(독립 카테고리 또는 기금 운용 정책 후보),후보,B,!sovereign_fund,채택 전
+AG-0062,2 경제·산업·기업,X-B04 | 지식재산권법(독립 카테고리 후보),후보,B,!\bpatent\b,채택 전
+AG-0063,2 경제·산업·기업,X-B05 | 자본 이동법(독립 카테고리 후보),후보,B,!capital_control,채택 전
+AG-0065,2 경제·산업·기업,B군 추가 탐색(경제특구·재정 운용·금융 계약·파산·공공서비스 의무·기업 연합 독점권) | B군 추가 제도 탐색,후보,B,!special_economic_zone,채택 전
+AG-0093,2 경제·산업·기업,CORP-01 | 창업·성장,이관,B,!found_company,기업을 새로 세우는 명령 없음
+AG-0094,2 경제·산업·기업,CORP-02 | 조직·경영,이관,B,game/core/owners.py::corp_id,영구 기업 번호까지
+AG-0095,2 경제·산업·기업,CORP-03 | 기업 금융,이관,B,!\bloan\b,없음
+AG-0096,2 경제·산업·기업,CORP-04 | 경쟁 및 기업 규제,부분,B,game/politics/permissions.py::perm ; data/politics/laws.json::b08_antitrust,"B01 권한 행렬만 작동, B08은 등록만"
+AG-0097,2 경제·산업·기업,CORP-05 | 기술 및 물류,부분,B,game/economy/logistics.py::def  ; game/economy/market.py::route,기업 소유 시설의 운송은 있음. 기업 기술 없음
+AG-0098,2 경제·산업·기업,CORP-06 | 인수·합병·분할·파산·청산,이관,B,game/core/state.py::bldg_is_bankrupt ; !\bmerger\b,시설 단위 파산 표시만 있음. 기업 파산·인수·합병·청산 없음
+AG-0099,2 경제·산업·기업,CORP-07 | 국가 및 정치,이관,B,game/politics/facility_rights.py::CORP-08,시설 소유가 통치권을 주지 않는다는 읽기 규칙만 있음
+AG-0100,2 경제·산업·기업,CORP-08 | 우주기업,부분,B,game/politics/polity_foundation.py::corporation ; data/scenario_2035.json::corps,2035에 우주기업이 소유자로 있음. 행동하는 기업은 없음
+AG-0101,2 경제·산업·기업,CORP-09 | 기업 AI,이관,B,!corp_ai,없음
+AG-0102,2 경제·산업·기업,CORP-10 | 데이터·UI,부분,B,game/ui/panels/polity_tab.py::class ,소유 관계의 읽기 화면만 있음(기본 꺼짐)
+AG-0103,2 경제·산업·기업,CORP-11 | 기업 브랜드·소비자 평판,이관,B,!\bbrand\b,없음
+AG-0104,2 경제·산업·기업,CORP-12 | 지식재산권 및 권리 원장,후보,B,!\bpatent\b,X-B04와 함께 채택 전
+AG-0105,2 경제·산업·기업,CORP-13 | 문화·미디어 기업,이관,B,!media_company,없음
+AG-0106,2 경제·산업·기업,CORP-14 | 디지털 플랫폼 및 양면/다면시장,후보,B,!platform_company,채택 전
+AG-0107,2 경제·산업·기업,CORP-15 | 미디어 독점·교차 소유·편집권,이관,B,!cross_ownership,없음
+AG-0108,2 경제·산업·기업,CORP-16 | 콘텐츠 수출·라이선스·해외 진출,이관,B,!content_export,없음
+AG-0109,2 경제·산업·기업,CORP-17 | 창작자·프리랜서·개인 사업자,이관,B,!freelanc,없음
+AG-0110,2 경제·산업·기업,CORP-18 | 문화기업의 정치·사회 영향,이관,B,!lobby_company,없음
+AG-0159,2 경제·산업·기업,신규 재화 후보(아편·소금) | 역사적 전매·규제·무역·생산/소비·건강 영향 조사 후 신규 재화 여부 결정,후보,B,!\bopium\b,조사 뒤 결정
+AG-0170,2 경제·산업·기업,CONTENT-01/05-SVC (SVC-01~06) | 서비스 산업의 독립적 경제 역할·분류·공급/수요·지역성·시대별 발전 검토,부분,B,game/core/constants.py::LOCAL_SERVICES ; game/core/buildings.py::building.earth_civic_services,서비스 재화 1종과 시설 1종만 있음
+AG-0227,2 경제·산업·기업,G02 (소유 권한) | 소유 권한 문제를 Round 2B 소유권 canonical 검증으로 이관,부분,B,game/core/owners.py::bldg_owner ; game/politics/facility_rights.py::owner,소유자 영구 참조는 있음. 소유권 종류(지분·신탁)는 없음
+AG-0238,2 경제·산업·기업,(ID 없음) M3 이후 확장 후보 — 후반 특화 재화·시설 | 후반 특화 재화·시설 확장 및 거래 방식 3분류 확장 검토,후보,B,game/core/constants.py::GOOD_COUNT,재화·시설 표가 고정 크기. 확장은 E-01 안내서의 '닫힌 종류' 참고
+AG-0239,2 경제·산업·기업,(ID 없음) M3 이후 확장 후보 — 국가별 비교우위·분업 | 산업 클러스터 숙련도·기회비용 육성 역량제 등,후보,B,!comparative_advantage,없음
+AG-0225,3 교통·물류,R02 (운임/서비스) | 육해로 운임0·운송 재화/서비스 확장성 문제를 교통·물류/운임 원장 토론으로 이관,이관,B,game/economy/logistics.py::def ,우주 구간 비용만 있음. 육해로 운임은 0
+AG-0240,4 무역,"TRADE-SETTLEMENT-01 | Stable 1.0에서 기업 매출, 배송, 관문 통계, 운임·통관 및 배상을 연결하되 중복 계상을 방지한다.",부분,B,game/economy/escrow.py::def  ; game/economy/market.py::export duty,운송 중 화물·관세·통관은 있음. 기업 매출·배상 없음
+AG-0241,4 무역,"TRADE-POLICY-01 | 관세 확정 및 환급, 항로 선택, 현물 가격과 예정 입고, Stable 1.0 무역 범위에 대한 독립 토론 합의 기록.",부분,B,game/economy/market.py::_trade_law_tariffs ; game/economy/cargo_eta.py::def ,관세·예정 입고는 있음. 환급·항로 선택 없음
+AG-0012,5 인구·도시·문화·종교,CULTURE-MEDIA-01 | 문화산업·미디어·대중문화 통합 심층 토론(CM-01~15),이관,A,!cultural_industry,통합 토론 항목. 코드에 없음
+AG-0013,5 인구·도시·문화·종교,CM-01 | CULTURE-MEDIA-01 문화의 층위 구분,이관,A,!culture_layer,없음
+AG-0014,5 인구·도시·문화·종교,CM-02 | CULTURE-MEDIA-01 문화 콘텐츠 8분야 분류 및 생산 방식,이관,A,!culture_content,없음
+AG-0016,5 인구·도시·문화·종교,CM-04 | CULTURE-MEDIA-01 문화 소비·여가,이관,A,game/population/baskets.py::Leisure/Intoxicants,소비 바구니의 여가·기호품 묶음만 있음. 문화 소비 없음
+AG-0017,5 인구·도시·문화·종교,"CM-05 | CULTURE-MEDIA-01 매체 기술 및 유통 (Era 1~6, 성간)",이관,A,!media_tech,없음
+AG-0021,5 인구·도시·문화·종교,CM-09 | CULTURE-MEDIA-01 국제 문화 교류·소프트파워,이관,A,!soft_power,없음
+AG-0022,5 인구·도시·문화·종교,CM-10 | CULTURE-MEDIA-01 문화유산·관광·국제 행사·스포츠,이관,A,!\btourism\b,없음
+AG-0023,5 인구·도시·문화·종교,CM-11 | CULTURE-MEDIA-01 동적 문화 사조·창작 공동체,이관,A,!art_movement,없음
+AG-0024,5 인구·도시·문화·종교,CM-12 | CULTURE-MEDIA-01 우주 문화 및 행성 간 미디어,이관,A,!space_culture,없음
+AG-0026,5 인구·도시·문화·종교,CM-14 | CULTURE-MEDIA-01 동적 신문 및 역사 기록,이관,C,endgame/settlement_text.py::def  ; !newspaper,2100 결산 문장(시험 설정)만 있음. 신문 없음
+AG-0027,5 인구·도시·문화·종교,CM-15 | CULTURE-MEDIA-01 데이터·AI·성능·UI,이관,A,!culture_media,없음
+AG-0155,5 인구·도시·문화·종교,CULTURE-MEDIA-01 (CM-01~15) | 문화 소비·여론·교류·사조/우주 문화 효과 상세화,이관,A,!culture_media,없음
+AG-0175,5 인구·도시·문화·종교,CONTENT-POP/LOG-MIG (MIG-01~06) | 실제 여객 운송 기반 다방향 인구 이주,부분,A,game/content/week.py::passenger ; game/population/movement_ledger.py::DEPART ; game/population/lifecycle.py::MIGRATION,지역 간 이주와 시험 거점의 실제 여객 출발·도착이 있음(여객은 기본 꺼짐). 귀환·다방향은 일부
+AG-0228,5 인구·도시·문화·종교,"N03 (B2-AUDIT-01, 세대 정체성) | 우주 48행 출생이 부모 gen0에 합쳐지는 문제 — 세대 정체성 보존 또는 명시 근사 여부 결정",부분,A,game/population/movement_ledger.py::space births go to the child-generation cohort,우주 출생을 자녀 세대 코호트로 보냄(인구 모델 2). 기존 모델은 합쳐짐
+AG-0045,6 군사,"M4-5 군사 동원·내전 | 징집·군수·전시경제·내전의 기존 군사 엔진 연동, 군사 평의회 실제 군사 원장",이관,C,data/politics/laws.json::c11_mass_conscription ; !\barmy\b,군사 원장 없음. C11 등록만
+AG-0211,6 군사,"MIL-AMP-01 | 상륙전 및 합동 수송 작전: 수송·하선 능력 필수, 전투함·호위·공중 지원은 선택, 실제 게임 상태로 판정",이관,C,!amphibious,전쟁 자체가 1.0 범위 밖
+AG-0212,6 군사,"AMP-01 | 작전 상태: 공통 Operation 재사용, 준비·수송 예약·이동·하선·교전·철회 등 추상 상태 비교",이관,C,!military_operation,없음
+AG-0213,6 군사,"AMP-02 | 지도와 접근: 항구 접안/비항구 하선, 통제 상태별 구별",이관,C,game/geo/sea_lanes.py::def ,항로 자료만 있음
+AG-0214,6 군사,"AMP-03 | 수송 자산과 원장: 전투함·병력 수송선·상륙 자산·군수지원선·민간 상선 기능 구별, 민간 동원",이관,C,!troop,없음
+AG-0215,6 군사,"AMP-04 | 합동 지원 및 판정: 육상 편대+수송/하선 자산 기본, 해상·항공 지원 선택",이관,C,!air_support,없음
+AG-0216,6 군사,AMP-05 | 군사 통제: 교두보·신규 전선·기존 전선 연결/분리 표현,이관,C,!beachhead,없음
+AG-0217,6 군사,AMP-06 | 작전 지속과 군수: 초기 수송과 지속 군수 분리,이관,C,!military_supply,없음
+AG-0218,6 군사,AMP-07 | 실패·철회·재배치: 중단·실패·철회·귀환 상태와 예약 보존,이관,C,!retreat,없음
+AG-0219,6 군사,AMP-08 | 시대별 발전: 초기 상선~근현대 상륙 수송·미래 환경 대응,이관,C,!amphibious,없음
+AG-0220,6 군사,AMP-09 | 공중/우주 연계: 공중 수송·궤도-표면 착륙·행성 간 수송에 공통 상태 재사용 검토,이관,C,!amphibious,없음
+AG-0221,6 군사,"AMP-10 | AI/UI/성능·저장·검수: 시나리오 대조, UI 조건/위험/비용 설명",이관,C,!amphibious,없음
+AG-0076,7 기술,LEC-09a | 사이버신(F10 계획 정보·통신·연산 운영 방식),후보,B,!cybersyn,채택 전
+AG-0166,7 기술,"R-01~R-03 (SPACE-FUTURE-01 기술 수정 후보) | 달 착륙의 정거장 선행(R-01), AGI-무인 채굴(R-02), 1957 선도 연구 비용 적용 범위(R-03) 검토",부분,D,game/space/tech.py::prerequisites ; game/space/missions.py::first_lunar_landing,기술 선행 관계는 자료로 있음. 세 수정안(R-01~03)은 미적용
+AG-0176,7 기술,CONTENT-10-ENG (ENG-01~08) | 차세대 하이브리드 엔진(Python/Numba/Rust·C++/GPU) 및 병렬 연산,부분,E,game/economy/production.py::prange ; game/kernel/jobs.py::def waves,Numba 병렬 커널은 있음. E-01은 작업 그래프 계약만 추가(틱에는 미사용). Rust·GPU 없음
+AG-0177,7 기술,ENG-04A (ENG-04A-01~05) | 내장·외장 GPU를 포함한 적응형 이기종 연산 스케줄러,이관,E,!gpu_compute,없음. 1단계는 CPU 작업 그래프
+AG-0111,8 외교,DIPLOMACY-01 | 평시 외교와 다자간 국제질서의 형성·변화를 독립 플레이 대상으로 설계,부분,C,game/diplomacy/treaties.py::PROPOSED,공통 조약 흐름이 시험 설정으로 있음
+AG-0112,8 외교,DIP-01 | 국가 관계(신뢰·위협·평판 등 다차원),이관,C,!relation_trust,국가 관계 상태 없음
+AG-0113,8 외교,DIP-02 | 조약(조항 조합형),부분,C,game/diplomacy/treaties.py::CLAUSE_EXPORT_DUTY_WAIVER,조항 조합의 뼈대와 조항 3종(관세 면제·관세동맹·민간 평화)이 있음(기본 꺼짐)
+AG-0114,8 외교,DIP-03 | 종속 관계 확장,부분,C,game/politics/independence.py::SUBJECT_DOMINION,자치령·괴뢰국·특허령 3종만
+AG-0115,8 외교,DIP-04 | 세력 블록,이관,C,!power_bloc,없음
+AG-0116,8 외교,DIP-05 | 국제기구,이관,C,!international_organization,없음
+AG-0117,8 외교,DIP-06 | 경제 외교,부분,C,game/diplomacy/customs_union.py::customs union,관세동맹만(1836 시험 설정)
+AG-0118,8 외교,DIP-07 | 이념 외교,부분,C,game/diplomacy/ideology_diplomacy.py::DIP-07,시험 설정으로 있음(기본 꺼짐)
+AG-0119,8 외교,DIP-08 | 정보·첩보,이관,C,game/diplomacy/ideology_diplomacy.py::DIP-08,정보의 출처·시점 표기 원칙만 있음. 첩보 없음
+AG-0120,8 외교,DIP-09 | 외교 위기,이관,C,!diplomatic_crisis,없음
+AG-0121,8 외교,DIP-10 | 평화 협정,부분,C,game/diplomacy/peace_civil.py::DIP-10,민간 이행 부분만(전쟁이 없음)
+AG-0122,8 외교,DIP-11 | 국제법,부분,C,game/diplomacy/peace_civil.py::DIP-11,주권·사실상 통제·민정을 나눠 기록하는 부분만
+AG-0123,8 외교,DIP-12 | 우주 외교,부분,C,game/space/leases.py::lease,적도 발사장 조차만
+AG-0124,8 외교,DIP-13 | 외교 AI,부분,C,game/ai/treaty_ai.py::def ,조약 응답 AI만(시험 설정)
+AG-0125,8 외교,DIP-14 | 데이터/UI,부분,C,game/ui/panels/politics_panel.py::treaty,조약 목록 화면만
+AG-0126,8 외교,DIP-15 | 전략적 이해선언(Interest),이관,C,!declare_interest,없음
+AG-0127,8 외교,DIP-16 | 지역 관여도(Presence),이관,C,!regional_presence,없음
+AG-0128,8 외교,DIP-17 | 행동별 개입 역량(Projection),이관,C,!power_projection,없음
+AG-0129,8 외교,DIP-18 | 외교공관 유형·설치,이관,C,!embassy,없음
+AG-0130,8 외교,DIP-19 | 외교관·조직·예산·권한,이관,C,!diplomat_id,없음
+AG-0131,8 외교,DIP-20 | 외교공관 협상·임무,이관,C,!embassy,없음
+AG-0132,8 외교,DIP-21 | 정보 수집 및 영사 업무,이관,C,!consular,없음
+AG-0133,8 외교,DIP-22 | 수교·공관 관계·외교 위기,이관,C,!embassy,없음
+AG-0134,8 외교,DIP-23 | 행성 간·성간 외교공관,이관,3.0,!embassy,"행성 간은 C, 성간은 3.0"
+AG-0135,8 외교,DIP-24 | 외교 AI·자동화·UI·성능,이관,C,!embassy,없음
+AG-0136,8 외교,DIP-25 | 국가 형태·국력·국제적 지위 분리,이관,C,game/core/state.py::country_subject_type,국가 형태(독립·종속)만 있음
+AG-0137,8 외교,DIP-26 | 종합 국력과 유동적 등급,이관,C,game/core/state.py::country_prestige,위신 수치만 있음. 국력 등급 없음
+AG-0138,8 외교,DIP-27 | 분야별 강국,이관,C,!regional_power_rank,없음(이념 자료의 축 이름만 있음)
+AG-0139,8 외교,DIP-28 | 공간별 국력·활동 범위,이관,C,!power_projection,없음
+AG-0140,8 외교,DIP-29 | 승격·강등·쇠퇴,이관,C,endgame/__init__.py::DIP-30,2100 결산 쪽 설명에만 나옴
+AG-0141,8 외교,DIP-30 | 외교적 권한·특권,이관,C,!diplomatic_privilege,없음
+AG-0142,8 외교,DIP-31 | 실질적 국가성,이관,C,!effective_statehood,없음
+AG-0143,8 외교,DIP-32 | 국가별 비대칭 승인,이관,C,!recognized_by,없음
+AG-0144,8 외교,DIP-33 | 정부 승인 및 경쟁 정부,이관,C,!rival_government,없음
+AG-0145,8 외교,DIP-34 | 영토·주권 주장 인정,부분,C,game/diplomacy/peace_civil.py::legal sovereignty,평화 조항의 기록으로만 있음
+AG-0146,8 외교,DIP-35 | 국제기구 회원권·대표권,이관,C,!membership_seat,없음
+AG-0147,8 외교,DIP-36 | 승인에 따른 실제 효과,이관,C,!recognized_by,없음
+AG-0148,8 외교,DIP-37 | 승인 협상·입장 변경 및 AI,이관,C,!recognized_by,없음
+AG-0149,8 외교,DIP-38 | 시대별 국제질서와 우주 국가 승인,이관,C,!recognized_by,없음
+AG-0150,8 외교,DIP-39 | 종속 정치체 분류,부분,C,data/politics/m5c_polity_definitions.json::m5c.subject.dominion,분류 정의 4종(읽기 전용)과 실행 3종
+AG-0151,8 외교,DIP-40 | 권한 조합형 종속 관계 및 계약,이관,C,game/politics/independence.py::SUBJECT_TYPE_BY_NAME,고정 유형. 권한 조합형 계약 없음
+AG-0152,8 외교,DIP-41 | 위성국 및 비공식 종속,이관,C,!satellite_state,없음
+AG-0153,8 외교,DIP-42 | 위임통치·신탁통치·국제관리,이관,C,!trusteeship,없음
+AG-0154,8 외교,DIP-43 | 종속 관계 재협상 및 전환,부분,C,game/politics/independence.py::release_region_as_subject,해방·독립 경로만. 재협상 없음
+AG-0031,9 대전쟁,GREAT-WAR-01 | 3.1.2 토론 순서에 등재된 후속 의제(이 청크에서는 순서만 기재) / 대전쟁·세계대전 심층 토론,이관,C,!world_war,토론 항목
+AG-0160,9 대전쟁,GREAT-WAR-01 (GW-01~12) | 세계대전을 국제질서 불안정·외교 위기·연쇄 참전·전시경제의 결과로 발생시키고 대체역사를 허용하는 대전쟁 구조 검토,이관,C,!world_war,고정 발생 금지 조건은 E-01 조건 계약(date_alone 거부)으로 대비
+AG-0032,10 냉전,COLD-WAR-01 | 3.1.2 토론 순서에 등재된 후속 의제(이 청크에서는 순서만 기재) / 냉전·신냉전 심층 토론,이관,C,!cold_war,토론 항목
+AG-0161,10 냉전,COLD-WAR-01 (CW-01~14) | 냉전·신냉전을 직접 전면전 회피 하의 장기 국제질서·이념·경제·기술·안보 경쟁의 동적 상태로 설계(GW-11 구체화),이관,C,!cold_war,없음
+AG-0033,11 전후 영토 처리,CONQUEST-01 | 3.1.2 토론 순서에 등재된 후속 의제(이 청크에서는 순서만 기재) / 전후 영토 처리 및 국가 통합 심층 토론,이관,C,game/diplomacy/peace_civil.py::CON-02,토론 항목. 민간 이행 기록만 있음
+AG-0162,11 전후 영토 처리,CONQUEST-01 (CON-01~12) | 전후 평화 협상·과도 통치·헌정 편입·주민 권리·행정/경제 통합·자산/채무·복구·종속국 재편·우주 정복지 등 종전 후 통치 게임플레이 심화,이관,C,game/diplomacy/peace_civil.py::temporary civil administration,임시 민정 기록만 있음
+AG-0163,11 전후 영토 처리,CON-05/10 추가 (악명·종속국 독립 인과) | 악명·위협과 종속국 독립 의지(W)/역량(K)의 인과관계 정리,부분,C,game/politics/independence.py::W x K,독립 의지·역량 계산은 있음. 악명·위협 없음
+AG-0164,11 전후 영토 처리,"CON-13~15 (영토 권리 이전·특별 관할·권리 승계) | 조차·조계·할양·병합·분리 구별, 공동 통치·국제관리구역·비무장지대·기지 사용권, 권한 이전 시 권리 승계 공통 원장",이관,C,game/politics/facility_rights.py::MISSING,권리 종류를 나누는 읽기 규칙만 있음
+AG-0174,11 전후 영토 처리,CONTENT-07/08-TERR (TERR-01~08) | 지구 식민지·천체 개척·우주 공간의 경계 및 관할,부분,D,game/geo/state_bindings.py::def  ; game/politics/facility_rights.py::jurisdiction,지구 지역 경계·관할은 있음. 천체 구역·궤도 관할 없음
+AG-0034,12 우주 개척,SPACE-FUTURE-01 | 3.1.2 토론 순서에 등재된 후속 의제(이 청크에서는 순서만 기재) / 우주 개척 심층 토론,이관,D,game/space/missions.py::def ,토론 항목
+AG-0036,12 우주 개척,Stable 2.0 | 태양계 전역 개발 로드맵; 별도 작업축으로 M5-A 정식 캠페인·세계/국가 일지·사건 이관,부분,D,game/history/civil_journal.py::ETS-M5A-CIVIL-JOURNAL ; data/scenario_2035.json::regions,2035 거점과 국가 일지 1종(시험 설정)만 있음
+AG-0037,12 우주 개척,Stable 3.0 | 2200년 이후 항성 간 문명 개발,이관,3.0,!interstellar,"제작·등록 금지 대상. E-01은 정의 5,000개 크기 시험만 함"
+AG-0075,12 우주 개척,LEC-08 | 궤도 통행(주권 주장·사용료·슬롯·통과 계약 분리),후보,D,!orbital_slot,채택 전
+AG-0078,12 우주 개척,LEC-10 | 생체 적응/디지털 복제,후보,D,data/politics/laws.json::d09_therapeutic,D09·D10 등록만. 채택 전
+AG-0165,12 우주 개척,SPACE-FUTURE-01 후속 이관 | Round 6 승인 후 미래사 세부를 각 분야 의제로 이관,이관,D,!future_history,각 분야로 나누는 문서 작업
+AG-0172,12 우주 개척,CONTENT-07/08-HAB (HAB-01~06) | 행성·위성 및 인공 거주지 세분화(입지·구조·생명유지·발전·정치),부분,D,game/core/buildings.py::building.space_hab_module ; game/economy/infrastructure.py::def ,거주 모듈·생명유지 4단계는 있음. 구조물 종류 구분 없음
+AG-0173,12 우주 개척,CONTENT-08-BUILD (BUILD-01~08) | 독립 우주 구조물 건설 주체·절차·공법·산업망·자유 설계·대형 프로젝트,이관,D,game/economy/construction.py::def ,지역 안의 시설 건설만. 독립 구조물 없음
+AG-0179,12 우주 개척,Stable 3.0 (S3-01~08) | 성간 문명 확장 발전 단계·항성계 생성·기술·개척 경로·경제/통신·정치 분화·엔진,이관,3.0,!interstellar,제작·등록 금지 대상
+AG-0180,12 우주 개척,"CONTENT-11/12 (Stable 2.0/3.0 호환성) | Stable 2.0 태양계 소천체 선택적 카탈로그, Stable 3.0 항성 간 확장 인터페이스 검증",부분,E,tests/e01_modules/outposts.py::body ; game/kernel/catalog.py::class Catalog,카탈로그·공간 참조·크기 시험을 E-01에서 함. 실제 소천체·항성 자료 없음
+AG-0224,12 우주 개척,"(ID 없음) Stable 2.0/3.0 이관 콘텐츠: 태양 중력렌즈 | Stable 2.0/3.0 이관 콘텐츠: 태양 중력렌즈 관측망(약 550AU), 3.0 항성 간 기술",이관,D,!gravitational_lens,없음
+AG-0226,12 우주 개척,FX-N04 | 기존 M1 두 우주 거점 1000주 인구0 문제를 우주 수송/전력/생명유지 심층 설계로 이관,부분,D,game/space/supply_readiness.py::def  ; tools/run_headless.py::region,2035 거점의 공급 점검은 있음. M1 시나리오의 장기 문제는 1.0 그대로
+AG-0237,12 우주 개척,(ID 없음) Stable 2.0 이관 — 태양 중력렌즈 관측망 | M5 범위에서 제외된 심우주 콘텐츠,이관,D,!gravitational_lens,없음
+AG-0035,13 역사 데이터·이벤트,HISTORY-01 | 3.1.2 토론 순서에 등재된 후속 의제(이 청크에서는 순서만 기재) / 역사적 초기 데이터·일지·이벤트 심층 토론,부분,C,game/history/civil_journal.py::HISTORY-01,일지 1종(시험 설정)
+AG-0042,13 역사 데이터·이벤트,역사 초기 시나리오 프로필 | 초기 GBR/FRA/PRU/USA/BRZ/DEI 프로필·역사 초기 법률값(FRA A02/A07 등)·985 벡터 셀의 역사적 추상화 검증,부분,C,data/scenario_1836.json::country ; data/history/1836/trade_relations.json::entry,1836 시작 국가·무역 관계 자료가 있음. 법률 초기값 검증은 일부
+AG-0167,13 역사 데이터·이벤트,HISTORY-01 (HIS-01~12) | 역사적 초기 상태·일지·이벤트·인물·슈퍼 이벤트·동적 사건·대체역사·사료/제작 도구 설계,부분,C,game/history/civil_journal.py::opens on an existing ; game/kernel/triggers.py::def date_alone,상태로 열리는 일지 1종. E-01이 조건·일지 등록 계약을 추가(내용은 없음)
+AG-0168,13 역사 데이터·이벤트,HIS-13 (선택적 로컬 LLM) | 동적 세계 신문·동적 역사서 표현 계층의 선택적 로컬 LLM,후보,E,!\bllm\b,선택 기능. 채택 전
+AG-0051,14 최종 콘텐츠 통합,10·30·50년 장기 비교 | 체제 조합별 장기 게임플레이 비교·지배 전략 검증,이관,C,tools/run_headless.py::--weeks,긴 실행 도구만 있음. 체제 조합 비교 없음
+AG-0158,14 최종 콘텐츠 통합,CONTENT-INTEGRATION-01 | 최종 콘텐츠 통합(위신·승리 점수 가중치 변경 별도 승인 대상),이관,E,game/space/missions.py::prestige_reward,통합 단계. 위신 가중치 변경은 별도 승인
+AG-0169,14 최종 콘텐츠 통합,CONTENT-INTEGRATION-01 (CONTENT-01~10) | 전 분야 신규 재화·시설·생산방식·기술·직업·서비스 후보를 수집해 Stable 1.0 전체 콘텐츠·생산망 통합 검토,이관,E,game/core/buildings.py::BuildingConstructionSpec,통합 단계
+AG-0171,14 최종 콘텐츠 통합,CONTENT-09-MOD (MOD-01~08) | 공식 콘텐츠·DLC·사용자 모드 공통 콘텐츠 등록·컴파일 기반,부분,E,game/kernel/packs.py::def read_pack ; game/content/modules.py::class ModuleRuntime,E-01에서 자료 묶음 읽기·검사·버전·추가 제거가 생김. 닫힌 종류(재화·건물·기술·법·임무)는 아직 열리지 않음
+AG-0178,14 최종 콘텐츠 통합,"CONTENT-10-GFX (GFX-01~08) | 그래픽·시각화 아키텍처, 시대별 아트 디렉션, 다중 스케일 지도, 3D 자산, UI/UX",부분,E,game/engine1/render.py::def  ; game/ui/theme.py::AEROSPACE_TELEMETRY_QSS,지구본·천체 뷰어·한 가지 테마가 있음. 시대별 아트·LOD 확대는 남음
+AG-0066,공통·기반,창작물·EarthtoSpace 독자 후보(2X 백로그) | 창작물 영감 및 독자 아이디어 제도 백로그,후보,E,!sortition,아이디어 목록
+AG-0233,공통·기반,B2-U02 수치 규약 저장 메타데이터·버전 | A0/B_cos 규약 구별 저장 메타데이터·버전 계약,부분,E,game/politics/static_bundle.py::compile ; game/kernel/records.py::version,정적 자료·모듈 기록에는 버전이 있음. 수치 규약(A0/B_cos) 표시는 없음
+AG-0234,공통·기반,"B2-DET-02 후속 (D 위상 테이블, C/E) | 결정론 커널 대안 비교",이관,E,!phase_table,대안 비교 전
+AG-0236,공통·기반,PERF-B2 후속 후보 | AI P01~P03 이후 성능 후보,이관,E,game/core/indexes.py::def ,후보 목록. 이번 작업은 성능 최적화를 섞지 않음

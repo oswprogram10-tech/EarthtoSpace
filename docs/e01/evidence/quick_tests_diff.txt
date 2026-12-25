@@ -1,0 +1,6 @@
+1.0       7121 {'passed': 6991, 'skipped': 130}
+candidate 7320 {'passed': 7190, 'skipped': 130}
+only in 1.0: 0
+new in candidate: 199 {'passed': 199} {'test_e01_kernel': 78, 'test_e01_modules': 72, 'test_e01_imports': 12, 'test_e01_saves': 8, 'test_e01_orders': 3, 'test_e01_week': 12, 'test_e01_scenarios': 7, 'test_e01_boundaries': 7}
+changed outcome: 0
+failed in both: 0

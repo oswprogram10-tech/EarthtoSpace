@@ -1,5 +1,7 @@
 # 인계 문서 (Antigravity → Claude Code)
 
+2.0-E-01 엔진-콘텐츠 분리(2026-12-25, 별도 2.0 후보, 1.0 RC11 main #83 `7f7f2ba` 위, 브랜치 `claude/youthful-allen-lfnm0d`, 검수 대기·병합 없음): **게임 내용을 모르는 엔진 핵심 `game/kernel/`과 게임 내용의 등록표 `game/content/`(명령 26종, 주간 단계 60개, 저장 봉투, 시작 설정, 시나리오 목록)로 가르고, 새 기능을 끼우고 빼는 모듈 자리를 만듦.** 게임 동작·저장 형식 6·기본 꺼짐은 1.0과 같음(30가지 진행 57,813개 값 차이 0, 1.0 저장 540번 열기 같음, 장기 24회 거점·나라별 숫자 같음, 빠른 시험 7,190 통과·0 실패). 모듈을 켠 게임만 형식 9001로 따로 저장되고, 제품에 켜진 모듈은 없음. 재화·건물·기술·법·임무 추가와 인구 이동·재화 생산 서비스는 아직 막혀 있거나 없음. Windows 실기·설치판 **NOT_RUN**, 승인 ZIP이 필요한 시험 **HOLD**. 보고서 `docs/stable2_e01_report.md`, 구조 `docs/dev/ARCHITECTURE.md`, 새 모듈 만드는 법 `docs/dev/MODULES.md`, 백로그 241행 `docs/e01/backlog_241.csv`.
+
 M5-D Engine 1.0 자전 표시 다시 열기 수정(2026-12-24, 별도 기술 브랜치 `m5d/engine1-spin-reopen-init-fix`, main `ea4b917` 위, P1과 독립): **"자전 표시"를 켠 채 탐색을 닫고 다시 열면 새 페이지가 버튼 켬 상태를 되살리는 순간 `_set_spin`이 아직 없는 `self.gl`을 불러 `widget.py:372 AttributeError`가 나던 것(#76부터)을 고침: 버튼 초기 켬 상태를 신호 연결 전에 넣음(`widget.py`만)**. main에서 새 시험 4 실패→5 통과, 실제 GL(xvfb) 다시 열기 슬롯 예외 2→0, 빠른 전체 6,887 통과·0 실패. 기본 꺼짐·권리·자전 수치·저장 무변경. Windows WGL·EXE **미검증**. 보고서 `docs/m5d_engine1_spin_reopen_fix_report.md`.
 
 M5-B 전력 시험 저장 다시 열기 R1(2026-12-24, 별도 후보): **ETS-M5B-POWER-SAVE-REOPEN-R1 — 전력 규칙 시험으로 시작한 창에서 일반 저장을 연 뒤 자기 시험 저장을 다시 열지 못하던 것과, 시험 게임이 일반 저장을 덮어쓰던 것을 고침**(브랜치 `m5b/experiment-save-reopen-r1`, main #78 `ea4b917` 위, PR·병합 없음, 보고서 `docs/m5b_experiment_save_reopen_r1_report.md`). 저장 형식·규칙·기본 꺼짐은 그대로. 다른 시험 설정은 전과 같음. Windows 실제 화면 미검증.

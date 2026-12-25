@@ -291,10 +291,10 @@ def open_saves(folder: Path) -> dict:
 
 
 def diff(a: dict, b: dict) -> int:
-    found = 0
+    found = leaves = 0
 
     def walk(x, y, path: str) -> None:
-        nonlocal found
+        nonlocal found, leaves
         if type(x) is dict and type(y) is dict:
             for k in sorted(set(x) | set(y)):
                 if k not in x or k not in y:
@@ -305,14 +305,15 @@ def diff(a: dict, b: dict) -> int:
         elif type(x) is list and type(y) is list and len(x) == len(y):
             for i, (p, q) in enumerate(zip(x, y)):
                 walk(p, q, f"{path}[{i}]")
-        elif x != y:
-            found += 1
-            if found <= 40:
-                print(f"differs: {path}: {str(x)[:120]} | {str(y)[:120]}")
+        else:
+            leaves += 1
+            if x != y:
+                found += 1
+                if found <= 40:
+                    print(f"differs: {path}: {str(x)[:120]} | {str(y)[:120]}")
 
     walk(a, b, "")
-    leaves = json.dumps(a).count(":")
-    print(f"{'IDENTICAL' if not found else 'DIFFERENT'}: {len(a)} cases, about {leaves} values compared, {found} differences")
+    print(f"{'IDENTICAL' if not found else 'DIFFERENT'}: {len(a)} cases, {leaves} values compared, {found} differences")
     return 1 if found else 0
 
 
