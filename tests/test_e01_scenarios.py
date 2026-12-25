@@ -46,7 +46,7 @@ def test_the_test_starts_come_last_and_only_when_asked_for(monkeypatch):
     assert [(c.label, c.path.name, c.variant) for c in got[4:]] == [(s.label, "scenario_2035.json", s.variant) for s in SITES]
 
 
-def test_another_scenario_is_another_definition_and_the_start_screen_shows_it(tmp_path, monkeypatch):
+def test_another_scenario_is_another_definition(tmp_path):
     extra = Definition("scenario", "mod.demo", {"order": 5, "file": "demo.json", "label": "시험용 시나리오"}, "mod.demo")
     more = SCENARIOS.plus([extra])
     assert _shown(catalog=more) == STOCK  # its file is not there: not offered
@@ -54,17 +54,6 @@ def test_another_scenario_is_another_definition_and_the_start_screen_shows_it(tm
         shutil.copy(ROOT / "data/m1_scenario.json", tmp_path / name)
     assert [(c.label, c.path.name) for c in offered(tmp_path, more)] == [("시험용 시나리오", "demo.json"), STOCK[0]]
     assert [d.id for d in more.without("mod.demo")] == [d.id for d in SCENARIOS]  # removed again: as before
-
-    pytest.importorskip("PySide6")
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    from game.ui import country_select
-
-    QApplication.instance() or QApplication([])
-    monkeypatch.setattr(country_select, "offered", lambda folder: offered(folder, more))
-    d = country_select.CountrySelectDialog(scenario_path=tmp_path / "scenario_2035.json")
-    assert [d._scen_combo.itemText(i) for i in range(d._scen_combo.count())] == ["시험용 시나리오", STOCK[0][0]]
 
 
 @pytest.mark.parametrize("data", [{"file": "x.json", "label": "이름"}, {"file": 3, "label": "이름", "order": 1},

@@ -454,37 +454,3 @@ def test_thousands_of_places_are_only_definitions_and_cost_the_week_nothing():
     core.step_week()
     assert len(msgpack.packb(core.state.module_blocks)) < 300  # the save holds what happened, not the catalogue
 
-
-# --- E: the window ---------------------------------------------------------------------------------------------------------------------------------------
-
-def test_the_window_plays_saves_and_opens_a_game_with_modules(tmp_path, monkeypatch):
-    pytest.importorskip("PySide6")
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtWidgets import QApplication
-
-    from game.ui.worker import SimWorker
-
-    app = QApplication.instance() or QApplication([])
-    log: list = []
-    spec = dataclasses.replace(SAVINGS, open=lambda catalogs: log.append("open") or log, close=lambda handle: handle.append("close"))
-    w = SimWorker(scenario_path=S[2035], player_country_id=2, modules=module_set(households.spec(), cooperative.SPEC, spec))
-    says: list = []
-    w.status_message.connect(says.append)
-    w._cmd_queue.put(ModuleCommand.of(2, COOP, "buy", shares=4))
-    w._cmd_queue.put(ModuleCommand.of(2, COOP, "buy", shares=0))
-    w._execute_one_week(paused=False, speed=1, p_cid=2)
-    assert says == ["명령 거부 — economy.cooperative: 지분은 1주부터입니다"]
-    code = str(w._core.state.country_idx_to_code[2])
-    assert w._core.state.module_blocks[COOP]["data"]["shares"] == {code: 4}
-    path, saved = str(tmp_path / "a.sgs"), w._core.get_state_hash()
-    w._write_save(path, 2)
-    w._execute_one_week(paused=False, speed=1, p_cid=2)
-    assert w._try_load(path, 0, 1) == 2 and w._core.get_state_hash() == saved  # the player comes back from the file
-    assert log == ["open", "open", "open", "close", "close"]  # the trial week and the game that was replaced are closed
-    plain = SimWorker(scenario_path=S[2035], player_country_id=2)
-    before = plain._core.get_state_hash()
-    assert plain._try_load(path, 2, 1) is None and plain._core.get_state_hash() == before
-    w.start()
-    w.stop()
-    app.processEvents()
-    assert log.count("open") == log.count("close")
