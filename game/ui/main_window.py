@@ -46,7 +46,7 @@ from game.ui.panels.region_inspector import RegionInspectorPanel
 from game.ui.panels.space_agency_panel import SpaceAgencyPanel
 from game.ui.scenario_meta import read_scenario_meta, view_unlocked
 from game.ui.theme import AEROSPACE_TELEMETRY_QSS
-from game.ui.worker import SimWorker
+from game.ui.worker import GAME_ORDER_KO, SimWorker
 
 log = logging.getLogger(__name__)
 
@@ -1139,11 +1139,15 @@ class MainWindow(QMainWindow):
     def _enqueue_ui_command(self, cmd) -> None:
         """Every panel command goes to the worker; a construction order (ETS-M5B-LOAD-CONSTRUCTION-R4), a region release and
         an independence crisis answer (ETS-M5C-INDEPENDENCE-COMMAND-SAFETY-R1) are stamped with the load generation of the
-        game on screen when they were clicked, unless the panel already did."""
+        game on screen when they were clicked, unless the panel already did. E02-SESSION-TAX-R1: so are the orders of
+        GAME_ORDER_KO, by the screen itself: a click between the news of a load and the loaded game's first screen was
+        made on the old game."""
         from game.core.commands import BuildModuleCommand, ReleaseRegionCommand, ResolveIndependenceCommand
 
         if isinstance(cmd, (BuildModuleCommand, ReleaseRegionCommand, ResolveIndependenceCommand)) and int(cmd.timeline) < 0:
             cmd = dataclasses.replace(cmd, timeline=int(self._ui_timeline))
+        elif type(cmd) in GAME_ORDER_KO and int(cmd.timeline) < 0:
+            cmd = dataclasses.replace(cmd, timeline=int(getattr(self.current_diff, "timeline", -1)))
         self._clear_refusal_notice()
         self.worker.enqueue_command(cmd)
 

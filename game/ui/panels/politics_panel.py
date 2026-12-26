@@ -630,6 +630,7 @@ class PoliticsPanel(QWidget):
     def update_state(self, diff: StateDiff) -> None:
         if self._gate.refuses(diff.timeline):
             return  # R2: a screen of a game that a load has since replaced
+        other_game = self._diff is None or int(diff.timeline) != int(self._diff.timeline)
         self._diff = diff
         if self._polity_tab is not None:
             self._polity_tab.update_view(diff.polity)
@@ -648,9 +649,10 @@ class PoliticsPanel(QWidget):
 
         self._rev_lbl.setText(f"혁명 위험도: {diff.politics.revolution_risk*100:.1f}%")
 
-        if not self._tax_spin.hasFocus():
+        # E02-SESSION-TAX-R1: a value typed for the game before the load, but not applied, is not the loaded game's
+        if other_game or not self._tax_spin.hasFocus():
             self._tax_spin.setValue(diff.player.tax_level)
-        if not self._pause_chk.hasFocus():
+        if other_game or not self._pause_chk.hasFocus():
             self._pause_chk.setChecked(diff.player.construction_paused)
 
         if diff.player.enacting_law_id >= 0:

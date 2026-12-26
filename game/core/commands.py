@@ -98,6 +98,7 @@ class SetTaxRateCommand(Command):
     pause_construction: bool | None = None
     priority: int = PRIORITY_L3
     type_id: int = 5
+    timeline: int = -1  # E02-SESSION-TAX-R1: as BuildModuleCommand.timeline (not read by the engine)
 
     def to_log_key(self) -> str:
         pause_s = "-" if self.pause_construction is None else str(int(self.pause_construction))

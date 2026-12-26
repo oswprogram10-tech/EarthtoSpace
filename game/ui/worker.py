@@ -24,6 +24,7 @@ from game.core.commands import (
     RenameRegionCommand,
     ResolveIndependenceCommand,
     SelectTechCommand,
+    SetTaxRateCommand,
     SettlementCommand,
     SplitRegionCommand,
 )
@@ -36,6 +37,14 @@ from game.core import save_kind
 from game.core.persistence import SaveLoadError, load_simulation, save_simulation
 from game.core.state_diff import StateDiff, build_state_diff
 from game.ui.scenario_meta import scenario_meta_from_snapshot
+
+
+# E02-SESSION-TAX-R1: orders the window stamps with the load generation of the game on its screen (MainWindow.
+# _enqueue_ui_command) and the worker drops once a successful load replaced that game, with their names for the player.
+# The orders with a filter of their own below (construction, release, relief, ...) are not listed again.
+GAME_ORDER_KO: dict[type[Command], str] = {
+    SetTaxRateCommand: "세율·건설 중단 설정",
+}
 
 
 def _stamp_timeline(diff: StateDiff, timeline: int) -> StateDiff:
@@ -144,7 +153,8 @@ class SimWorker(QThread):
         self._meta_n_countries = int(self._core.state.country_id.shape[0])
         # ETS-M5A-CIVIL-JOURNAL-R2: load generation ("timeline"), +1 on every successful load. Journal "확인",
         # settlement orders (M5B R2), construction orders from the window (M5B R4), region releases and independence
-        # crisis answers from the window (M5C) carry it; other commands keep their existing queue semantics.
+        # crisis answers from the window (M5C) and the window's GAME_ORDER_KO orders (E02) carry it; commands without
+        # one (-1: AI, tools, tests) keep their existing queue semantics.
         self._timeline = 0
         self.last_refusal = ""  # the last "... 거부 — ..." text sent through status_message
 
@@ -296,6 +306,20 @@ class SimWorker(QThread):
                                      " — 불러온 게임에서 다시 확인하세요")
         return keep
 
+    def _drop_stale_game_orders(self, cmds: list[Command]) -> list[Command]:
+        """E02-SESSION-TAX-R1: an order of GAME_ORDER_KO given on the screen of a game that a successful load has since
+        replaced is dropped and reported, never applied to the loaded game (its own tax rate, treasury and saved
+        construction stay as saved). A failed or cancelled load changes no timeline, so the running game's orders stay
+        queued and are applied once, in their order; orders without a timeline (-1: not from the window) are kept."""
+        stale = [c for c in cmds if type(c) in GAME_ORDER_KO and 0 <= int(c.timeline) != self._timeline]
+        if not stale:
+            return cmds
+        names = ", ".join(dict.fromkeys(GAME_ORDER_KO[type(c)] for c in stale))
+        self.status_message.emit(f"불러오기 전 게임에서 낸 명령 {len(stale)}건({names})은 불러온 게임에 적용하지 않았습니다"
+                                 " — 필요하면 불러온 게임에서 다시 내리세요")
+        drop = {id(c) for c in stale}
+        return [c for c in cmds if id(c) not in drop]
+
     def game_save_kind(self):
         """ETS-M5C-POST76: what the running game would be saved as (``save_kind.SaveKind``; None for another experiment)."""
         with self._core_lock:
@@ -426,6 +450,7 @@ class SimWorker(QThread):
         player_cmds = self._drop_stale_edit_commands(self._drop_stale_relief_commands(player_cmds))
         player_cmds = self._drop_stale_independence_commands(player_cmds)
         player_cmds = self._drop_stale_delivery_commands(player_cmds)
+        player_cmds = self._drop_stale_game_orders(player_cmds)
         if player_cmds:
             self._core.enqueue_commands(player_cmds)
 
