@@ -17,7 +17,7 @@ from game.kernel.blocks import BlockSet, StateBlock
 from game.kernel.canon import canonical_json, plain_data_error
 from game.kernel.catalog import Catalog, Catalogs, Definition, Schema
 from game.kernel.clock import StageClock, summary
-from game.kernel.errors import RecordError, RegistrationError, WriteDenied
+from game.kernel.errors import RecordError, RegistrationError, UnsupportedValue, WriteDenied
 from game.kernel.guard import WriteGuard
 from game.kernel.ids import next_after, row_of, uids_from_ids
 from game.kernel.jobs import Job, run_jobs, waves
@@ -395,6 +395,181 @@ def test_jobs_cannot_touch_what_they_did_not_name():
         waves([job(dict, jid="a"), job(dict, jid="b")])
     with pytest.raises(RegistrationError, match="wait for each other"):
         waves([job(dict, ("b",), ("a",), "a"), job(dict, ("a",), ("b",), "b")])
+
+
+def job(work, reads=("x",), writes=("y",), jid="j"):
+    return Job(jid, frozenset(reads), frozenset(writes), work)
+
+
+def shown(value):
+    """Type and content all the way down, arrays as bytes: equal only if nothing at all differs."""
+    if isinstance(value, np.ndarray):
+        return "array", value.dtype.str, value.shape, value.tobytes()
+    if isinstance(value, (dict, types.MappingProxyType)):
+        return type(value).__name__, [(shown(k), shown(v)) for k, v in value.items()]
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return type(value).__name__, [shown(v) for v in value]
+    return type(value).__name__, repr(value)
+
+
+def change_everything(value, seen=None):
+    """Writes wherever Python lets it, all the way down."""
+    seen = {} if seen is None else seen
+    if id(value) in seen:
+        return
+    seen[id(value)] = value
+    if isinstance(value, np.ndarray):
+        for lift in (False, True):
+            try:
+                if lift:
+                    value.flags.writeable = True
+                value[...] = np.zeros((), value.dtype)
+            except ValueError:
+                pass
+    elif isinstance(value, (dict, types.MappingProxyType)):
+        for v in list(value.values()):
+            change_everything(v, seen)
+        if isinstance(value, dict):
+            value.clear()
+            value["new"] = 1
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            change_everything(v, seen)
+        if isinstance(value, list):
+            value[:] = [None]
+    elif isinstance(value, set):
+        value.add("new")
+
+
+VALUES = {
+    "list": lambda: [1], "dict": lambda: {"a": 1}, "set": lambda: {1, 2}, "array": lambda: np.arange(1.0, 5.0),
+    "nested": lambda: {"a": [1, {"b": [2, 3]}], ("k", 1): ({"c": [4]}, frozenset({5}))},
+    "arrays inside": lambda: {"a": [np.arange(1, 4)], "b": (np.ones((2, 3)),)},
+    "read-only mapping": lambda: types.MappingProxyType({"a": [1]}),
+    "strided": lambda: np.arange(1.0, 13.0).reshape(3, 4)[::-1, ::2], "fortran": lambda: np.asfortranarray(np.arange(1, 7).reshape(2, 3)),
+    "dates": lambda: np.array(["2035-01-01"], "M8[D]"), "records": lambda: np.array([(1, 2.0)], [("a", "i4"), ("b", "f8")]),
+    "text": lambda: np.array(["ab"]), "empty": lambda: np.zeros((0, 3)), "one number": lambda: np.array(3.0)}
+
+
+@pytest.mark.parametrize("workers", [1, 2])
+@pytest.mark.parametrize("fails", [True, False])
+@pytest.mark.parametrize("kind", VALUES)
+def test_a_job_cannot_change_the_store_whatever_the_value_and_however_it_ends(kind, fails, workers):
+    value = VALUES[kind]()
+    store = {"x": value, "again": value}  # one object under two names
+    before, met = shown(value), []
+
+    def work(inputs):
+        met.append((shown(inputs["x"]), inputs["x"] is inputs["again"]))
+        change_everything(inputs["x"])
+        if fails:
+            raise ValueError("after the change")
+        return {"y": 1}
+
+    def look(inputs):  # beside it in the same wave
+        return {"z": shown(inputs["x"])[0]}
+
+    jobs = [job(work, ("x", "again"), jid="a"), job(look, writes=("z",), jid="b")]
+    if fails:
+        with pytest.raises(ValueError, match="after the change"):
+            run_jobs(jobs, store, workers)
+    else:
+        run_jobs(jobs, store, workers)
+        assert (store.pop("y"), store.pop("z")) == (1, before[0])
+    assert store["x"] is value and store["again"] is value and list(store) == ["x", "again"] and shown(value) == before
+    assert met == [(before, True)]  # it got the same types and content, and one object is still one
+    if isinstance(value, np.ndarray):
+        assert value.flags.writeable  # the owner may still write
+
+
+def test_a_list_that_holds_itself_and_one_shared_by_two_places():
+    loop: list = [1]
+    loop.append(loop)
+    shared = [0]
+    got = {}
+
+    def work(inputs):
+        got.update(inputs)
+        inputs["pair"][0].append(9)
+        return {"y": inputs["pair"]}
+
+    store = {"loop": loop, "pair": [shared, shared]}
+    run_jobs([job(work, ("loop", "pair"))], store)
+    assert got["loop"] is not loop and got["loop"][1] is got["loop"] and shared == [0]
+    assert store["y"] == [[0, 9], [0, 9]] and store["y"][0] is store["y"][1] and store["y"] is not got["pair"]
+
+
+class Own:
+    pass
+
+
+@pytest.mark.parametrize("bad", [Own(), [Own()], {"a": {"b": bytearray(b"x")}}, np.array([[1], None], dtype=object), np.ma.array([1.0]),
+                                 np.zeros(1, [("a", "i4")])[0], types.SimpleNamespace(a=[1]), (i for i in "ab"), type("L", (list,), {})([1])],
+                         ids=lambda v: type(v).__name__)
+def test_a_value_that_cannot_be_kept_apart_is_refused(bad):
+    ran: list = []
+    store = {"ok": [1], "x": bad}
+    with pytest.raises(UnsupportedValue, match="job b reads x"):
+        run_jobs([job(lambda i: ran.append(1) or {"y": 1}, ("ok",), jid="a"), job(lambda i: {"z": 1}, writes=("z",), jid="b")], store)
+    assert not ran and list(store) == ["ok", "x"]  # before any job of the wave
+    with pytest.raises(UnsupportedValue, match="job b writes z"):
+        run_jobs([job(lambda i: {"y": 1}, ("ok",), jid="a"), job(lambda i: {"z": bad}, ("ok",), ("z",), "b")], store)
+    assert list(store) == ["ok", "x"]
+
+
+def test_what_is_committed_shares_nothing_with_an_input_or_another_output():
+    x, base = np.arange(6.0), np.arange(8)
+    items = [1]
+    store = {"x": x, "items": items}
+    run_jobs([job(lambda i: {"a": i["x"], "b": i["x"][1:3], "c": [i["x"][::-1]], "own": i["x"] * 2}, writes=("a", "b", "c", "own"), jid="1"),
+              job(lambda i: {"d": base, "e": base[2:4], "f": i["items"], "g": {"k": i["items"]}}, ("items",), ("d", "e", "f", "g"), "2")], store)
+    arrays = [x, store["a"], store["b"], store["c"][0], store["own"], store["d"], store["e"]]
+    assert not any(np.shares_memory(p, q) for n, p in enumerate(arrays) for q in arrays[:n]) and all(a.flags.writeable for a in arrays)
+    assert store["b"].tolist() == [1.0, 2.0] and store["c"][0].tolist() == x[::-1].tolist() and store["e"].tolist() == [2, 3]
+    assert store["d"] is base  # fresh memory is handed over, not copied
+    store["f"].append(2)
+    assert items == [1] and store["g"] == {"k": [1]}
+    x_and_y = {"x": np.arange(3.0)}  # a job may write what it read
+    run_jobs([job(lambda i: {"x": i["x"]}, writes=("x",))], x_and_y)
+    x_and_y["x"][0] = 5.0
+    assert x_and_y["x"].tolist() == [5.0, 1.0, 2.0]
+
+
+def test_arrays_are_lent_not_copied():
+    big, seen = np.zeros(1_000_000), []
+    run_jobs([job(lambda i: seen.append(np.shares_memory(big, i["x"][0])) or {"y": 1})], {"x": [big]})
+    assert seen == [True]
+
+
+@pytest.mark.parametrize("workers", [1, 2, 4])
+def test_jobs_that_change_their_inputs_give_one_result_and_one_failure(workers):
+    def eat(jid, fail=False):
+        def work(inputs):
+            total = 0
+            while inputs["items"]:  # takes its own copy apart: with a shared list the jobs would steal from each other
+                total += inputs["items"].pop()
+            if fail:
+                raise ValueError(jid)
+            return {jid: total, f"{jid}.log": [jid, total]}
+        return job(work, ("items",), (jid, f"{jid}.log"), jid)
+
+    def last(inputs):
+        inputs["a.log"].append("seen")
+        return {"end": inputs["a.log"] + inputs["b.log"]}
+
+    items = list(range(2000))
+    store = {"items": items}
+    run_jobs([job(last, ("a.log", "b.log"), ("end",), "z")] + [eat(n) for n in "hgfedcba"], store, workers)
+    assert list(store) == ["items"] + [k for n in "abcdefgh" for k in (n, f"{n}.log")] + ["end"]
+    assert all(store[n] == 1999000 for n in "abcdefgh") and store["end"] == ["a", 1999000, "seen", "b", 1999000] and store["a.log"] == ["a", 1999000]
+    store = {"items": items}
+    with pytest.raises(ValueError, match="^b$"):  # the first failure in the order of the ids, whichever came first
+        run_jobs([eat("a"), eat("d", True), eat("b", True), eat("c")], store, workers)
+    assert list(store) == ["items"] and items == list(range(2000))
+    with pytest.raises(ValueError, match="late"):  # a finished wave stays, the failed one leaves nothing
+        run_jobs([eat("a"), job(lambda i: {"z": 1}, ("a",), ("z",), "y"), job(lambda i: (_ for _ in ()).throw(ValueError("late")), ("a",), ("q",), "z")],
+                 store, workers)
+    assert list(store) == ["items", "a", "a.log"]
 
 
 # --- conditions as data ----------------------------------------------------------------------------------

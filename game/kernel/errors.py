@@ -17,6 +17,10 @@ class WriteDenied(KernelError):
     """A module step changed something that its module did not declare."""
 
 
+class UnsupportedValue(KernelError, TypeError):
+    """A job was given, or returned, something that cannot be kept apart from what other jobs see (game.kernel.jobs)."""
+
+
 class Refused(KernelError):
     """An order is refused with a reason code; nothing has changed."""
 
