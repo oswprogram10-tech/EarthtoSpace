@@ -16,17 +16,30 @@ from game.core.commands import (
     AckJournalCommand,
     BuildModuleCommand,
     CancelReliefOrderCommand,
+    ChangePMCommand,
+    CloseTradeRouteCommand,
     Command,
+    CustomsUnionActionCommand,
     DeliveryContractCommand,
+    LaunchMissionCommand,
     ModuleCommand,
+    NegotiateLeaseCommand,
+    OpenTradeRouteCommand,
     PlaceReliefOrderCommand,
+    ProposeBillCommand,
+    ProposeCustomsUnionCommand,
+    ProposeTreatyCommand,
     ReleaseRegionCommand,
     RenameRegionCommand,
     ResolveIndependenceCommand,
+    RespondMovementCommand,
     SelectTechCommand,
     SetTaxRateCommand,
     SettlementCommand,
     SplitRegionCommand,
+    StartLawCommand,
+    TreatyActionCommand,
+    WithdrawBillCommand,
 )
 from game.economy import farm_pilot as _farm
 from game.core.blocks import state_blocks
@@ -44,6 +57,20 @@ from game.ui.scenario_meta import scenario_meta_from_snapshot
 # The orders with a filter of their own below (construction, release, relief, ...) are not listed again.
 GAME_ORDER_KO: dict[type[Command], str] = {
     SetTaxRateCommand: "세율·건설 중단 설정",
+    StartLawCommand: "법 제정",
+    SelectTechCommand: "연구 착수",
+    ChangePMCommand: "생산 방식",
+    OpenTradeRouteCommand: "교역로 개설",
+    CloseTradeRouteCommand: "교역로 폐쇄",
+    LaunchMissionCommand: "발사 임무",
+    NegotiateLeaseCommand: "발사장 임대",
+    ProposeBillCommand: "법안 발의",
+    WithdrawBillCommand: "법안 철회",
+    ProposeTreatyCommand: "조약 제안",
+    TreatyActionCommand: "조약 절차",
+    ProposeCustomsUnionCommand: "관세 동맹 제안",
+    CustomsUnionActionCommand: "관세 동맹 절차",
+    RespondMovementCommand: "시민 운동 답변",
 }
 
 
