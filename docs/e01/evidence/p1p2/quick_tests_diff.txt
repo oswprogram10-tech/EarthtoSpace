@@ -1,0 +1,8 @@
+검수 head(3b35c32)     7320 {'passed': 7190, 'skipped': 130}
+candidate 7408 {'passed': 7278, 'skipped': 130}
+only in 검수 head: 2
+   tests.test_e01_modules::test_the_window_plays_saves_and_opens_a_game_with_modules passed
+   tests.test_e01_scenarios::test_another_scenario_is_another_definition_and_the_start_screen_shows_it passed
+new in candidate: 90 {'passed': 90} {'test_e01_window': 4, 'test_e01_kernel': 71, 'test_e01_modules': 12, 'test_e01_scenarios': 1, 'test_e01_docs': 2}
+changed outcome: 0
+failed in both: 0

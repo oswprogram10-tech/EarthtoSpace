@@ -14,3 +14,5 @@
 | `performance.csv`, `performance_800w.csv` | 엔진·AI·한 주의 평균, p95, p99, 최대, 메모리 | `tools/bench_scale.py`를 두 폴더에서 번갈아 |
 | `entry_play.json`, `entry_play.csv`, `entry_*.png` | 정상 진입점으로 켠 게임의 해시, 화면 시간, 마지막 화면 | `tools/e01_entry_play.py` |
 | `entry_1836_window_time.csv` | 1836 게임 창이 뜨는 시간, 6번씩 번갈아 | 같은 도구 |
+
+`p1p2/`는 P1·P2 수정(`90a05ff`)의 증거다. `check_before_fc4deb7.txt`와 `check_after.txt`는 `tools/e01_p12_check.py`를 두 판에서 돌린 출력, `new_tests_on_old_code.txt`는 새 시험이 고치기 전 코드에서 실패함을 보인 기록, 나머지는 위와 같은 도구의 결과다.

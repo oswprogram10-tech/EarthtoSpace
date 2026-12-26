@@ -1,0 +1,21 @@
+OK  P1 new game, close                                left open after 1/2/3: 0/0/0  {None}
+OK  P1 restore, close                                 left open after 1/2/3: 0/0/0  {None}
+OK  P1 new game, B cannot open                        left open after 1/2/3: 0/0/0  {'OSError'}
+OK  P1 restore, B cannot open for the game            left open after 1/2/3: 0/0/0  {'SaveLoadError'}
+OK  P1 restore, B cannot open for the trial copy      left open after 1/2/3: 0/0/0  {'SaveLoadError'}
+OK  P1 new game, B cannot close                       left open after 1/2/3: 0/0/0  {'OSError'}
+OK  P1 restore, B cannot close after the trial week   left open after 1/2/3: 0/0/0  {'SaveLoadError'}
+OK  P1 restore, a step after the modules fails        left open after 1/2/3: 0/0/0  {'SaveLoadError'}
+OK  P1 new game, a step after the modules fails       left open after 1/2/3: 0/0/0  {'OSError'}
+OK  P1 the save file and the running game are unchanged
+OK  P1 the running game closed its own files
+OK  P2 workers=1 list             [1] -> [1]  ValueError
+OK  P2 workers=1 list in a dict   {'a': [1]} -> {'a': [1]}  ValueError
+OK  P2 workers=1 array in a list  [array([0.])] -> [array([0.])]  ValueError
+OK  P2 workers=1 array, unlocked  array([0.]) -> array([0.])  ValueError
+OK  P2 workers=2 list             [1] -> [1]  ValueError
+OK  P2 workers=2 list in a dict   {'a': [1]} -> {'a': [1]}  ValueError
+OK  P2 workers=2 array in a list  [array([0.])] -> [array([0.])]  ValueError
+OK  P2 workers=2 array, unlocked  array([0.]) -> array([0.])  ValueError
+all OK
+exit 0
