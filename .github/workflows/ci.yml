@@ -117,6 +117,12 @@ jobs:
             tests/test_m5c_save_reentry.py tests/test_m5c_save_name_safety.py tests/test_m5c_save_loader_judgement.py \
             tests/test_e01_window.py tests/test_e01_imports.py
 
+      # own process: the single process of the list above already needs over 13 GB of the runner's memory
+      - name: Tax and the window's other orders stay with the game they were given in
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: xvfb-run -a pytest -v -rs tests/test_e02_session_tax.py tests/test_e02_window_orders.py
+
       - name: Pluto and Charon from plu060 (synthetic files; real-file tests are NOT_RUN without the official file)
         env:
           QT_QPA_PLATFORM: offscreen
@@ -173,6 +179,9 @@ jobs:
 
       - name: A movement is cancelled only in the game it was chosen in, at 100, 125 and 150 % (Windows)
         run: pytest -v -rA tests/test_m5c_voyage_cancel_stale_view.py tests/test_m5c_voyage_cancel_native_input.py
+
+      - name: Tax and the window's other orders stay with the game they were given in (Windows)
+        run: pytest -v -rA tests/test_e02_session_tax.py tests/test_e02_window_orders.py
 
       - name: Supply contract orders stay with the contract they were pressed on (Windows, real input at 100, 125, 150 %)
         run: pytest -v -rA tests/test_m5c_delivery_settlement.py tests/test_m5c_delivery_records.py tests/test_m5c_delivery_settlement_ui.py tests/test_m5c_delivery_press.py tests/test_m5c_delivery_native_input.py
