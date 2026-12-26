@@ -9,14 +9,16 @@ What a value may be, as input and as output (``UnsupportedValue`` for anything e
 of it is committed):
 
 * None, bool, int, float, complex, str, bytes and NumPy numbers: nobody can change them, they are passed as they are;
-* a NumPy array (``np.ndarray`` itself, no Python objects inside): the job sees the same memory through a window that cannot be
-  written or unlocked, so big data is not copied. A type NumPy cannot lend that way (dates) is copied;
+* a plain ndarray of fixed-width NumPy values, including records. Object references, dtype metadata and custom types are
+  refused. A wave snapshots each distinct array once in immutable bytes unless the whole buffer is already bytes. Each job
+  gets its own read-only header. Shape, dtype and values are preserved, not arbitrary strides or sharing between distinct views.
 * list, tuple, dict, set, frozenset and read-only mappings (``MappingProxyType``) of these, also inside each other: every job gets
   containers of its own, in which one object used twice is still one object. It may change them; nobody else sees it. The arrays
   inside are windows as above. Building the containers costs time with their length, so big data belongs in an array.
 
-An output that is an input array, a part of one, or shares memory with another output of its wave is copied when it is committed:
-what one name holds is never changed through another. A job must not keep an array it returned.
+Read-only outputs and arrays overlapping an input or an earlier output are copied on commit. Jobs must access only the
+given values, return new storage or input views, and relinquish their outputs. The caller keeps the store stable during the
+call. This is an API for cooperating jobs, not a sandbox for arbitrary Python or raw memory access.
 
 ETS-20-E01 uses it nowhere in the weekly tick: the kernels there already run in parallel inside Numba, and moving a stage here is
 a step of its own (it needs proof that the stage reads and writes only what it names).
@@ -27,6 +29,7 @@ from __future__ import annotations
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from concurrent.futures import ThreadPoolExecutor
+from copy import deepcopy
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
@@ -78,8 +81,6 @@ def _apart(value: Any, seen: dict[int, Any], array: Callable[[np.ndarray], np.nd
     if id(value) in seen:
         return seen[id(value)]
     if kind is np.ndarray:
-        if value.dtype.hasobject:
-            raise UnsupportedValue("an array of Python objects")
         out = array(value)
     elif kind is list:
         out = seen[id(value)] = []  # known before its content: a list may hold itself
@@ -92,33 +93,65 @@ def _apart(value: Any, seen: dict[int, Any], array: Callable[[np.ndarray], np.nd
         out = kind(_apart(v, seen, array) for v in value)
     else:
         raise UnsupportedValue(f"a value of type {kind.__module__}.{kind.__qualname__}")
-    seen[id(value)] = out
-    return out
+    # A tuple may already have been rebuilt through a list it contains.
+    return seen.setdefault(id(value), out)
+
+
+def _check_dtype(dtype: np.dtype) -> None:
+    """Even without object fields, a dtype can carry arbitrary Python state."""
+    if dtype.hasobject:
+        raise UnsupportedValue("an array of Python objects")
+    if dtype.metadata is not None or (dtype.type is not np.void and dtype.type not in _PLAIN):
+        raise UnsupportedValue("custom dtype or dtype metadata")
+    if dtype.subdtype is not None:
+        _check_dtype(dtype.base)
+    for name in dtype.names or ():
+        field, _, *title = dtype.fields[name]
+        if type(name) is not str or (title and type(title[0]) is not str):
+            raise UnsupportedValue("non-string field name or title")
+        _check_dtype(field)
+
+
+class _Snapshot:
+    """Only bytes are shared. A read-only memoryview would expose the original via its public owner."""
+
+    def __init__(self, value: np.ndarray) -> None:
+        _check_dtype(value.dtype)
+        self.source = value  # keep the id alive until the wave ends
+        if 0 in value.strides and value.size:
+            # Store broadcast axes once, even for a huge logical shape.
+            value = value[tuple(slice(1) if stride == 0 else slice(None) for stride in value.strides)]
+        self.shape = value.shape
+        self.order = "F" if value.flags.f_contiguous else "C"
+        owner = value.base
+        while type(owner) is np.ndarray:
+            owner = owner.base
+        if type(owner) is bytes and len(owner) == value.nbytes and (value.flags.c_contiguous or value.flags.f_contiguous):
+            self.data = owner
+        else:
+            self.data = value.tobytes(order=self.order)
+
+    def window(self) -> np.ndarray:
+        dtype = self.source.dtype
+        if dtype.names is not None:
+            dtype = deepcopy(dtype)  # even nested record field names can be reassigned
+        out = np.ndarray(self.shape, dtype=dtype, buffer=self.data, order=self.order)
+        return out if self.shape == self.source.shape else np.broadcast_to(out, self.source.shape)
 
 
 class _Memory:
-    """The arrays of one wave: what is lent to its jobs, and which memory already belongs to an input or an output."""
+    """Input snapshots and ranges already claimed by the store or an output of this wave."""
 
     def __init__(self) -> None:
         self._from: list[int] = []  # the taken parts of the memory, apart from each other and in order
         self._to: list[int] = []
-        self._windows: dict[int, np.ndarray] = {}  # by id of the lent array, which its window keeps alive
+        self._snapshots: dict[int, _Snapshot] = {}
 
     def lend(self, value: np.ndarray) -> np.ndarray:
-        """The same memory, read-only for good: unlike a view, this window cannot be made writeable again. So all jobs may share it."""
-        if (window := self._windows.get(id(value))) is not None:
-            return window
-        try:
-            out = np.asarray(memoryview(value).toreadonly())
-        except (ValueError, TypeError, BufferError):  # no buffer for this type
-            out = None
-        if out is not None and out.dtype == value.dtype and out.shape == value.shape:
-            self._windows[id(value)] = out
-        else:  # a copy could be unlocked: every job gets its own
-            out = value.copy()
-            out.flags.writeable = False
-        self.take(out)
-        return out
+        if (snapshot := self._snapshots.get(id(value))) is None:
+            self._snapshots[id(value)] = snapshot = _Snapshot(value)
+            self.take(value)
+        return snapshot.window()  # _apart reuses this header only within one job
 
     def take(self, value: np.ndarray) -> bool:
         """Adds the memory of ``value``. False: some of it was taken before."""
@@ -152,7 +185,8 @@ def _inputs(job: Job, store: Mapping[str, Any], memory: _Memory) -> dict[str, An
 def _outputs(job: Job, result: Mapping[str, Any], memory: _Memory) -> dict[str, Any]:
     """What is committed of a result."""
     def own(value: np.ndarray) -> np.ndarray:
-        if not memory.take(value):
+        _check_dtype(value.dtype)
+        if not value.flags.writeable or not memory.take(value):
             value = value.copy(order="K")
         return value
 

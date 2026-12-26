@@ -536,9 +536,149 @@ def test_what_is_committed_shares_nothing_with_an_input_or_another_output():
 
 
 def test_arrays_are_lent_not_copied():
+    # Full, immutable storage needs no snapshot, even through a reshaped array.
+    big = np.frombuffer(bytes(8_000_000), dtype="f8").reshape(1000, 1000)
+    seen = []
+    run_jobs([job(lambda i: seen.append(i["x"][0]) or {"y": 1})], {"x": [big]})
+    assert seen[0] is not big and np.shares_memory(big, seen[0]) and seen[0].base is big.base.base
+
+
+def test_mutable_array_is_copied_once_per_wave_even_when_marked_read_only():
     big, seen = np.zeros(1_000_000), []
-    run_jobs([job(lambda i: seen.append(np.shares_memory(big, i["x"][0])) or {"y": 1})], {"x": [big]})
-    assert seen == [True]
+    for writable in (True, False):
+        big.flags.writeable = writable
+        seen.clear()
+        run_jobs([job(lambda i, k=k: seen.append(i["x"][0]) or {k: 1}, writes=(k,), jid=k) for k in "abcd"], {"x": [big]})
+        assert len({id(q) for q in seen}) == 4
+        assert type(seen[0].base) is bytes and all(q.base is seen[0].base for q in seen)
+        assert not np.shares_memory(big, seen[0]) and big.flags.writeable == writable
+
+
+@pytest.mark.parametrize("workers", [1, 2, 4])
+@pytest.mark.parametrize("observe_first", [False, True])
+@pytest.mark.parametrize("field", ["shape", "dtype"])
+def test_job_array_headers_are_private_in_both_orders(workers, observe_first, field):
+    x = np.arange(6, dtype="i4")
+    store = {"x": x, "nested": [types.MappingProxyType({"again": (x,)})]}
+    gate, seen = threading.Event(), {}
+
+    def make(observer):
+        key = "observed" if observer else "changed"
+        first = observer == observe_first
+
+        def work(inputs):
+            q = seen[key] = inputs["x"]
+            assert q is inputs["nested"][0]["again"][0] and not q.flags.writeable
+            if not first:
+                assert gate.wait(5)
+            if not observer:
+                if field == "shape":
+                    q.shape = (2, 3)
+                else:
+                    q.dtype = "i2"
+            length = len(q)
+            gate.set()
+            return {key: length}
+
+        return job(work, ("x", "nested"), (key,), "a" if first else "b")
+
+    run_jobs([make(True), make(False)], store, workers)
+    assert store["observed"] == 6 and store["changed"] == (2 if field == "shape" else 12)
+    assert seen["observed"] is not seen["changed"] and np.shares_memory(*seen.values())
+    assert x.shape == (6,) and x.dtype == "i4" and x.tolist() == list(range(6))
+
+
+@pytest.mark.parametrize("workers", [1, 2, 4])
+@pytest.mark.parametrize("fail", [True, False])
+def test_job_buffer_owner_cannot_change_original_on_success_or_failure(workers, fail):
+    base = np.arange(18, dtype="i4")
+    store = {"x": base[1:13]}
+    blocked = []
+
+    def work(inputs):
+        q = inputs["x"]
+        owner = q.base.obj if isinstance(q.base, memoryview) else q.base
+        try:
+            memoryview(owner).cast("B")[0] = 255
+        except (TypeError, ValueError):
+            blocked.append(True)
+        if fail:
+            raise ValueError("after owner access")
+        return {"y": q[::-1]}
+
+    jobs = [job(lambda i: {"ok": 1}, writes=("ok",), jid="a"), job(work, jid="b")]
+    if fail:
+        with pytest.raises(ValueError, match="after owner access"):
+            run_jobs(jobs, store, workers)
+        assert list(store) == ["x"]
+    else:
+        run_jobs(jobs, store, workers)
+        assert list(store) == ["x", "ok", "y"] and store["y"].tolist() == list(range(12, 0, -1))
+        assert store["y"].flags.writeable and not np.shares_memory(store["y"], base)
+    assert base.tolist() == list(range(18)) and blocked == [True]
+
+
+@pytest.mark.parametrize("x", [
+    np.arange(24, dtype=">i4").reshape(4, 6)[::-1, ::2],
+    np.asfortranarray(np.arange(6).reshape(2, 3)),
+    np.broadcast_to(np.arange(3), (1000, 3)),
+    np.array(["2035-01-01"], dtype="M8[D]"), np.empty((0, 3)), np.array(3.0),
+])
+def test_job_snapshot_preserves_values_and_is_locked(x):
+    def work(inputs):
+        q = inputs["x"]
+        assert q.dtype == x.dtype and q.shape == x.shape and q.tobytes() == x.tobytes()
+        assert not q.flags.writeable
+        with pytest.raises(ValueError):
+            q.setflags(write=True)
+        if x.size and 0 in x.strides:
+            assert q.strides == x.strides
+        return {"y": q}
+
+    store = {"x": x}
+    run_jobs([job(work)], store)
+    assert store["y"].flags.writeable and np.array_equal(x, store["y"])
+
+
+def test_job_tuple_reached_again_through_a_list_keeps_its_aliases():
+    loop = []
+    x = (loop, np.arange(3))
+    loop.append(x)
+
+    def work(inputs):
+        q = inputs["x"]
+        assert q[0][0] is q and q[1] is q[0][0][1]
+        return {"y": q}
+
+    store = {"x": x}
+    run_jobs([job(work)], store)
+    assert store["y"][0][0] is store["y"] and store["y"] is not x
+
+
+def test_job_record_field_names_are_private_too():
+    x = np.zeros(2, dtype=[("outer", [("inner", ">i4")])])
+    store = {"x": x}
+
+    def rename(inputs):
+        dt = inputs["x"].dtype
+        dt["outer"].names = ("other",)
+        dt.names = ("new",)
+        return {"y": 1}
+
+    run_jobs([job(rename, jid="a"), job(lambda i: {"z": i["x"]["outer"]["inner"].tolist()}, writes=("z",), jid="b")], store)
+    assert store["z"] == [0, 0] and x.dtype.names == ("outer",) and x.dtype["outer"].names == ("inner",)
+
+
+def test_job_rejects_python_state_in_nested_dtypes_before_work_or_commit():
+    inner = np.dtype("i4", metadata={"hidden": []})
+    value = np.zeros(1, dtype=[("field", inner, (2,))])
+    ran, store = [], {"x": value}
+    with pytest.raises(UnsupportedValue, match="job b reads x"):
+        run_jobs([job(lambda i: ran.append(1) or {"a": 1}, (), ("a",), "a"), job(lambda i: {"y": 0}, jid="b")], store)
+    assert not ran
+    with pytest.raises(UnsupportedValue, match="job j writes y"):
+        run_jobs([job(lambda i: {"y": value}, ())], store)
+    assert list(store) == ["x"]
 
 
 @pytest.mark.parametrize("workers", [1, 2, 4])
