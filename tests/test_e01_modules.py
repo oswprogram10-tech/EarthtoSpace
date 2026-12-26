@@ -281,6 +281,159 @@ def test_what_a_module_opened_is_closed_with_the_game(tmp_path):
     assert log.count("open") == log.count("close") == 3
 
 
+class Files:
+    """Three modules that need each other in a row (a, b, c), each with a real file open for its game. Failures are set by hand."""
+
+    def __init__(self, folder: Path) -> None:
+        self.path = folder / "resource.bin"
+        self.path.write_bytes(b"x")
+        self.opened: list = []  # every file ever opened, kept here so that only ``close`` closes it
+        self.log: list[str] = []
+        self.no_open: dict[str, int] = {}  # module -> which opening from now on fails (1 = the next one)
+        self.no_close: set[str] = set()
+        self.week: BaseException | None = None  # what the weekly step of c raises
+        self.specs = module_set(*(ModuleSpec(f"test.{n}", 1, n, requires=(f"test.{needs}",) if needs else (), start=lambda ctx: {},
+                                             open=lambda _c, n=n: self._open(n), close=lambda f, n=n: self._close(n, f),
+                                             steps=(StepSpec("work", "stage8.pops", self._week),) if n == "c" else ())
+                                  for n, needs in (("a", ""), ("b", "a"), ("c", "b"))))
+
+    def _open(self, n: str):
+        if n in self.no_open:
+            self.no_open[n] -= 1
+            if not self.no_open[n]:
+                del self.no_open[n]
+                raise OSError(f"{n} cannot open")
+        self.log.append(f"+{n}")
+        self.opened.append(self.path.open("rb"))
+        return self.opened[-1]
+
+    def _close(self, n: str, f) -> None:
+        assert not f.closed, "closed twice"
+        f.close()
+        self.log.append(f"-{n}")
+        if n in self.no_close:
+            raise OSError(f"{n} cannot close")
+
+    def _week(self, ctx) -> None:
+        assert ctx.handle.read(0) == b"", "the file of a running game is open"
+        if self.week is not None:
+            raise self.week
+
+    def left(self) -> int:
+        return sum(not f.closed for f in self.opened)
+
+    def new(self, **kw) -> SimulationCore:
+        return SimulationCore.load_scenario(S[2035], seed=42, modules=self.specs, **kw)
+
+
+@pytest.fixture
+def files(tmp_path):
+    f = Files(tmp_path)
+    yield f
+    assert f.left() == 0
+    f.path.unlink()  # Windows refuses this while any handle is open
+
+
+FAILURES = {  # what goes wrong -> how it is set, for a restore; the game itself is opened first (1), then its copy for the trial week (2)
+    "the game, second module": lambda f: f.no_open.update(b=1), "the game, last module": lambda f: f.no_open.update(c=1),
+    "the copy, second module": lambda f: f.no_open.update(b=2), "the copy, last module": lambda f: f.no_open.update(c=2),
+    "the copy does not close": lambda f: f.no_close.add("b"), "the trial week": lambda f: setattr(f, "week", ValueError("bad week")),
+    "the trial week, and it does not close": lambda f: (setattr(f, "week", ValueError("bad week")), f.no_close.update("abc"))}
+
+
+@pytest.mark.parametrize("what", FAILURES)
+def test_a_restore_that_fails_leaves_nothing_open_however_often(tmp_path, files, what):
+    core = files.new()
+    save = save_simulation(core, tmp_path / "a.sgs")
+    data, state, session = save.read_bytes(), core.get_state_hash(), context_of(core)
+    for _ in range(3):
+        FAILURES[what](files)
+        with pytest.raises(SaveLoadError, match="bad week" if "week" in what else "cannot close" if "close" in what else "cannot open"):
+            load_simulation(save, experiment=session)
+        files.week = None
+        files.no_close.clear()
+        assert files.left() == 3, "only the running game has its files open"
+    assert save.read_bytes() == data and core.get_state_hash() == state
+    core.step_week()  # and it goes on with them
+    loaded = load_simulation(save, experiment=session)
+    assert files.left() == 6 and loaded.get_state_hash() == state
+    loaded.close()
+    core.close()
+
+
+def test_a_new_game_that_fails_leaves_nothing_open(files, monkeypatch):
+    import endgame.settlement
+    from game.core import engine
+
+    def broken(*_a, **_k):
+        raise OSError("later failure")
+
+    for _ in range(3):
+        for n in "abc":
+            files.no_open[n] = 1
+            with pytest.raises(OSError, match=f"{n} cannot open"):
+                files.new()
+            assert files.left() == 0
+        with monkeypatch.context() as m, pytest.raises(OSError, match="later failure"):
+            m.setattr(endgame.settlement, "attach", broken)
+            files.new(endgame_settlement=True)
+        assert files.left() == 0
+    core = files.new()
+    with monkeypatch.context() as m, pytest.raises(OSError, match="later failure"):
+        m.setattr(engine, "week_plan", broken)
+        SimulationCore(copy.deepcopy(core.state), files.specs)
+    assert files.left() == 3
+    core.close()
+
+
+def test_files_are_closed_once_last_first_and_one_failure_keeps_no_other_open(files):
+    core = files.new()
+    core.close()
+    core.close()
+    assert files.log == ["+a", "+b", "+c", "-c", "-b", "-a"]
+    files.log.clear()
+    core = files.new()
+    files.no_close.update("cb")
+    with pytest.raises(OSError, match="c cannot close") as first:
+        core.close()
+    assert files.log[3:] == ["-c", "-b", "-a"] and "b cannot close" in "".join(first.value.__notes__)
+    core.close()  # nothing is left to do
+    assert len(files.log) == 6
+
+
+@pytest.mark.parametrize("why", [KeyError("own reason"), KeyboardInterrupt("stop")])
+def test_a_failed_start_keeps_its_own_reason_when_closing_fails_too(files, why):
+    core = files.new()
+    state = core.state
+    core.close()
+    files.log.clear()
+    files.no_close.update("ab")
+
+    def refuse(_catalogs):
+        raise why
+
+    specs = module_set(*(dataclasses.replace(s, open=refuse) if s.id == "test.c" else s for s in files.specs))
+    with pytest.raises(type(why)) as got:
+        SimulationCore(state, specs)
+    assert got.value is why and files.log == ["+a", "+b", "-b", "-a"]
+    assert [w in "".join(why.__notes__) for w in ("a cannot close", "b cannot close")] == [True, True]
+    plain = SimulationCore(game(specs=None).state, specs)  # the same when they are switched on in a running game
+    before = plain.get_state_hash()
+    with pytest.raises(type(why)) as got:
+        plain.modules.switch_on(["test.a", "test.b", "test.c"], [])
+    assert got.value is why and plain.modules.handles == {} and plain.state.module_blocks == {} and plain.get_state_hash() == before
+
+
+def test_an_interrupted_restore_closes_and_stays_an_interruption(tmp_path, files):
+    core = files.new()
+    save = save_simulation(core, tmp_path / "a.sgs")
+    files.week = KeyboardInterrupt()
+    with pytest.raises(KeyboardInterrupt):
+        load_simulation(save, experiment=context_of(core))
+    assert files.left() == 3
+    core.close()
+
+
 # --- saves --------------------------------------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("year", [1836, 1957, 2035])

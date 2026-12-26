@@ -82,6 +82,11 @@ def _copy(value: Any) -> Any:
     return value.copy() if isinstance(value, np.ndarray) else copy.deepcopy(value)
 
 
+def _note(exc: BaseException, failed: Iterable[BaseException]) -> None:
+    for other in failed:
+        exc.add_note(f"그 밖에 모듈을 닫지 못했습니다: {type(other).__name__}: {other} ({'; '.join(other.__notes__)})")
+
+
 class ModuleRuntime:
     def __init__(self, specs: ModuleSet, state: Any) -> None:
         """For a state that may already hold records (a loaded game): each must be of a module of the set, in its version."""
@@ -101,8 +106,12 @@ class ModuleRuntime:
                 problems.extend(f"모듈 {mid}: {p}" for p in self._look(spec, lambda ctx, s=spec: s.check(ctx.state, ctx.data)))
         if problems:
             raise RecordError("; ".join(problems[:3]))
-        for spec in self.active:
-            self._open(spec)
+        try:
+            for spec in self.active:
+                self._open(spec)
+        except BaseException as exc:
+            self.abandon(exc)  # nobody gets this object: what did open would stay open for ever
+            raise
 
     @property
     def active(self) -> tuple[ModuleSpec, ...]:
@@ -115,14 +124,31 @@ class ModuleRuntime:
 
     def _close(self, module_id: str) -> None:
         if module_id in self.handles:
-            handle, spec = self.handles.pop(module_id), self.specs[module_id]
+            handle, spec = self.handles.pop(module_id), self.specs[module_id]  # taken out first: never closed twice
             if spec.close is not None:
                 spec.close(handle)
 
+    def _close_all(self, module_ids: Iterable[str]) -> list[BaseException]:
+        """Closes them in this order. One that fails to close keeps no other open; what they raised is returned."""
+        failed: list[BaseException] = []
+        for mid in module_ids:
+            try:
+                self._close(mid)
+            except BaseException as exc:  # noqa: BLE001 - the others must still be closed; the caller raises or notes it
+                exc.add_note(f"모듈 {mid}을(를) 닫는 중")
+                failed.append(exc)
+        return failed
+
     def close(self) -> None:
-        """The game is over: frees everything, last opened first. Safe to call twice."""
-        for mid in reversed(list(self.handles)):
-            self._close(mid)
+        """The game is over: frees everything, last opened first. Safe to call twice. If a module fails to close, the first failure
+        is raised after all the others were closed."""
+        if failed := self._close_all(reversed(list(self.handles))):
+            _note(failed[0], failed[1:])
+            raise failed[0]
+
+    def abandon(self, exc: BaseException) -> None:
+        """``close`` on the way out of the failure ``exc``: raises nothing, so ``exc`` stays the reason that is reported."""
+        _note(exc, self._close_all(reversed(list(self.handles))))
 
     # --- one change, all or nothing ---------------------------------------------------------------------------------------
     def _look(self, spec: ModuleSpec, ask: Callable[[Context], Any]) -> Any:
@@ -180,9 +206,9 @@ class ModuleRuntime:
                 self._open(spec)
                 if spec.start is not None:
                     self._change(spec, events, lambda ctx, s=spec: setattr(ctx, "data", s.start(ctx)))
-        except BaseException:
-            for mid in reversed(done):
-                self._close(mid)
+        except BaseException as exc:
+            _note(exc, self._close_all(reversed(done)))
+            for mid in done:
                 blocks.pop(mid, None)
             self._put_back(held)
             del events[told:]

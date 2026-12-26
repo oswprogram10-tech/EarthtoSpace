@@ -635,14 +635,16 @@ def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
         trial.endgame = core.endgame  # immutable: the trial week makes its own record
         try:
             trial.step_week()
-        finally:
-            trial.close()
+        except BaseException as exc:
+            trial.abandon(exc)
+            raise
+        trial.close()
         if not np.all(np.isfinite(trial.state.country_treasury)):
             raise ValueError("시험 실행 후 국고가 숫자가 아님")
-    except Exception as exc:
+    except BaseException as exc:
         if core is not None:
-            core.close()
-        if isinstance(exc, SaveLoadError):
+            core.abandon(exc)
+        if isinstance(exc, SaveLoadError) or not isinstance(exc, Exception):
             raise
         raise SaveLoadError(f"불러온 상태로 게임을 진행할 수 없습니다 ({type(exc).__name__}: {exc})") from exc
     return core

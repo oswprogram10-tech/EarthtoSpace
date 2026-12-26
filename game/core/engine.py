@@ -297,8 +297,6 @@ class SimulationCore:
         # ETS-20-E01: the content modules this session has (None = none, as shipped). Which of them are on is in the state.
         if modules is None and state.module_blocks:
             raise RecordError("추가 모듈이 켜진 게임인데 모듈이 주어지지 않았습니다")
-        self.modules = ModuleRuntime(modules, state) if modules is not None else None
-        self.week_plan = WEEK_PLAN if self.modules is None else week_plan(ENGINE_STEPS, self.modules.week_steps())
         self.step_spy: Callable[[str, bool], None] | None = None  # measuring tools only (tools/writer_ledger.py)
         self.load_warnings: list[str] = []  # set by persistence.load_simulation (D01/D02)
         # M4-1-REGION-EDIT-01: the engine does not know who plays. The UI tells it every tick; region split /
@@ -316,6 +314,15 @@ class SimulationCore:
         # ETS-M5C-ENDGAME-2100-A: the 2100 settlement record (endgame.settlement.EndgameLedger, immutable; None = OFF, the
         # default). Not part of SimState: not hashed, no rule reads it; a save carries it around the ordinary bytes.
         self.endgame = None
+        # Last: modules open things outside the state, so nothing after them may fail without closing them again.
+        self.week_plan = WEEK_PLAN
+        self.modules = ModuleRuntime(modules, state) if modules is not None else None
+        if self.modules is not None:
+            try:
+                self.week_plan = week_plan(ENGINE_STEPS, self.modules.week_steps())
+            except BaseException as exc:
+                self.abandon(exc)
+                raise
 
     @classmethod
     def load_scenario(
@@ -350,14 +357,18 @@ class SimulationCore:
                                          m5c_delivery=m5c_delivery,
                                          resource_discovery=resource_discovery, resource_data=resource_data)
         core = cls(state, modules)
-        if core.modules is not None:
-            core.modules.switch_on([s.id for s in core.modules.specs], core.last_week_events)
-        if endgame_settlement is None:
-            endgame_settlement = endgame_settlement_requested()
-        if endgame_settlement:
-            from endgame.settlement import attach as _endgame_attach
+        try:
+            if core.modules is not None:
+                core.modules.switch_on([s.id for s in core.modules.specs], core.last_week_events)
+            if endgame_settlement is None:
+                endgame_settlement = endgame_settlement_requested()
+            if endgame_settlement:
+                from endgame.settlement import attach as _endgame_attach
 
-            core.endgame = _endgame_attach(state)
+                core.endgame = _endgame_attach(state)
+        except BaseException as exc:
+            core.abandon(exc)
+            raise
         return core
 
     @property
@@ -406,6 +417,11 @@ class SimulationCore:
         """This game is over (another one was loaded, the window closes): modules free what they opened for it."""
         if self.modules is not None:
             self.modules.close()
+
+    def abandon(self, exc: BaseException) -> None:
+        """``close`` for a game that is given up because of ``exc``: raises nothing, a module that fails to close is noted on ``exc``."""
+        if self.modules is not None:
+            self.modules.abandon(exc)
 
     def set_player_country(self, country_id: int) -> None:
         """Tell the engine which country the human plays (-1 = none). Only that country may split / rename regions."""

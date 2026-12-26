@@ -19,6 +19,7 @@ from game.core.commands import ModuleCommand  # noqa: E402
 from game.kernel.catalog import Definition  # noqa: E402
 from tests.e01_modules import cooperative, households  # noqa: E402
 from tests.e01_modules.example import SAVINGS  # noqa: E402
+from tests.test_e01_modules import Files  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 COOP, S2035 = cooperative.ID, str(ROOT / "data/scenario_2035.json")
@@ -68,3 +69,56 @@ def test_the_window_plays_saves_and_opens_a_game_with_modules(app, tmp_path):
     w.stop()
     app.processEvents()
     assert log.count("open") == log.count("close")
+
+
+def test_a_window_leaves_no_file_of_a_module_open(app, tmp_path, monkeypatch):
+    from game.ui import worker
+
+    files = Files(tmp_path)
+    w = worker.SimWorker(scenario_path=S2035, player_country_id=2, modules=files.specs)
+    says: list = []
+    w.load_failed.connect(says.append)
+    path = str(tmp_path / "a.sgs")
+    w._write_save(path, 2)
+    state = w._core.get_state_hash()
+    for n in (1, 2, 3):
+        files.no_open["b"] = 1 + n % 2  # the game itself, then its copy for the trial week
+        assert w._try_load(path, 2, 1) is None
+        with monkeypatch.context() as m:  # the file is good, but the window cannot show the game
+            m.setattr(worker, "build_state_diff", lambda *_a, **_k: 1 / 0)
+            assert w._try_load(path, 2, 1) is None
+        assert files.left() == 3 and w._core.get_state_hash() == state and len(says) == 2 * n
+    assert "b cannot open" in says[0] and "ZeroDivisionError" in says[1]
+    monkeypatch.setattr(w._core, "close", lambda close=w._core.close: (close(), 1 / 0))
+    assert w._try_load(path, 2, 1) == 2 and files.left() == 3  # the old game does not close cleanly: the new one is shown all the same
+    w.stop()  # the thread never ran
+    w.stop()
+    assert files.left() == 0
+    files.path.unlink()
+
+
+def test_a_game_taken_up_again_after_a_refused_close_still_has_its_files(app, tmp_path, monkeypatch):
+    from game.ui import worker
+
+    files = Files(tmp_path)
+    w = worker.SimWorker(scenario_path=S2035, player_country_id=2, modules=files.specs)
+
+    def full(*_a, **_k):
+        raise OSError("disk full")
+
+    with monkeypatch.context() as m:
+        m.setattr(worker, "save_simulation", full)
+        assert w.request_save(tmp_path / "a.sgs")
+        w.request_stop()
+        w.start()
+        assert w.wait(60000)
+    assert w.final_save_error and files.left() == 3  # the window asks now: close, try again or go on
+    w.resume_after_refused_close()
+    w.request_step_once()
+    for _ in range(600):
+        if int(w._core.state.current_week) == 1:
+            break
+        w.msleep(50)
+    assert int(w._core.state.current_week) == 1 and w.isRunning() and files.left() == 3
+    assert w.stop() and files.left() == 0
+    files.path.unlink()
