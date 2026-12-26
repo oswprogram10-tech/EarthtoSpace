@@ -1,0 +1,44 @@
+[
+ {
+  "scenario": "1836",
+  "hashes_equal": true,
+  "save_bytes": [
+   293492,
+   293492
+  ],
+  "loaded_equal": true,
+  "resumed_equal": true,
+  "messages": [],
+  "exit_code": 0,
+  "picture_equal": true,
+  "last_hash": "40:bf1a024637fc5697102da0af1a35efbc1bfd24848d122f1244c0bf22b5894d6c"
+ },
+ {
+  "scenario": "1957",
+  "hashes_equal": true,
+  "save_bytes": [
+   27071,
+   27071
+  ],
+  "loaded_equal": true,
+  "resumed_equal": true,
+  "messages": [],
+  "exit_code": 0,
+  "picture_equal": true,
+  "last_hash": "40:9cdd3f6d8ce8f67fc4b0c723bb19a6eaef7ea22d088043f2b4303a70c8d999c6"
+ },
+ {
+  "scenario": "2035",
+  "hashes_equal": true,
+  "save_bytes": [
+   48158,
+   48158
+  ],
+  "loaded_equal": true,
+  "resumed_equal": true,
+  "messages": [],
+  "exit_code": 0,
+  "picture_equal": true,
+  "last_hash": "40:725ca3117214c0aade84bffab44dba31c841e32fdec0b801dbb1c511245c80e5"
+ }
+]

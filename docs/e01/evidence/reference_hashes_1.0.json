@@ -1,0 +1,92 @@
+{
+ "environment": {
+  "commit": "7f7f2ba0ba6d37f7a3599f91238e95b76731beed",
+  "dirty": false,
+  "python": "3.12.3",
+  "numpy": "2.2.6",
+  "numba": "0.68.1",
+  "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+  "machine": "x86_64",
+  "cpu": "x86_64",
+  "numba_cpu": ""
+ },
+ "results": [
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_2035.json --weeks 120 --seed 42 --all-ai",
+   "hash": "a0cffb8e300ec6492b2950bbf34a6d30f47662ca0a18c72fd8f42179f913bf47",
+   "expected_prefix": "51225684d445",
+   "match": false,
+   "candidate_prefix": "a0cffb8e300e",
+   "candidate_cause": "M42-006 + M42-012",
+   "candidate_match": true,
+   "total_money": 234356749.10000002,
+   "seconds": 0.7
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_2035.json --weeks 120 --seed 777",
+   "hash": "70b928fbc8efbc82502459f300a87a4ee50a1e4f306b35a5286918115afcd4b6",
+   "expected_prefix": "66e219881590",
+   "match": false,
+   "candidate_prefix": "953a3286fa8b",
+   "candidate_cause": "M42-012",
+   "candidate_match": false,
+   "total_money": 234544000.00000003,
+   "seconds": 0.3
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_1957.json --weeks 120 --seed 1000 --all-ai",
+   "hash": "69da1b5f41dafe9e965e3cb96803e8433c0c43ee1a98a23f81fed36385da873f",
+   "expected_prefix": "9c5aae958877",
+   "match": false,
+   "candidate_prefix": "69da1b5f41da",
+   "candidate_cause": "M42-006 + M42-012",
+   "candidate_match": true,
+   "total_money": 205901546.8000001,
+   "seconds": 0.4
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/m1_scenario.json --weeks 120 --seed 42",
+   "hash": "6d866c1541f8cc7e6215cc389e4df2735a3b81e77b125de35bf8d6d0ad3f7768",
+   "expected_prefix": "6d866c1541f8",
+   "match": true,
+   "candidate_prefix": null,
+   "candidate_cause": null,
+   "candidate_match": false,
+   "total_money": 248339999.9999996,
+   "seconds": 0.1
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_2035.json --weeks 400 --seed 42 --all-ai",
+   "hash": "b56922822535d8659d4c8575579a188b8207225dd2fe50bad991d7505ab99795",
+   "expected_prefix": "7bb739bb1697",
+   "match": false,
+   "candidate_prefix": "2a175310145f",
+   "candidate_cause": "M42-006 + M42-012",
+   "candidate_match": false,
+   "total_money": 234356749.10000002,
+   "seconds": 1.8
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_2035.json --weeks 400 --seed 777",
+   "hash": "50439d53a1f55daebe2a58a38b4402b8ba6bca12756d43b2339ae58af0376f1c",
+   "expected_prefix": "867ce8a137d6",
+   "match": false,
+   "candidate_prefix": "50439d53a1f5",
+   "candidate_cause": "M42-012",
+   "candidate_match": true,
+   "total_money": 234543999.9999998,
+   "seconds": 1.0
+  },
+  {
+   "command": "tools/run_headless.py --scenario data/scenario_1957.json --weeks 400 --seed 1000 --all-ai",
+   "hash": "b337d00470148d9ed111b658ab5a4e95de3e232634da015d77e97d147bca8bae",
+   "expected_prefix": "c7d3acebdaa7",
+   "match": false,
+   "candidate_prefix": "5d3ea3d7a333",
+   "candidate_cause": "M42-006 + M42-012",
+   "candidate_match": false,
+   "total_money": 205423836.50000027,
+   "seconds": 1.1
+  }
+ ]
+}

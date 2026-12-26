@@ -2,17 +2,9 @@
 
 from __future__ import annotations
 
+from game.kernel.rng import code_key, mix64 as _mix64
+
 _MASK64 = 0xFFFFFFFFFFFFFFFF
-_C1 = 0x9E3779B97F4A7C15
-_M1 = 0xBF58476D1CE4E5B9
-_M2 = 0x94D049BB133111EB
-
-
-def _mix64(z: int) -> int:
-    z = (z + _C1) & _MASK64
-    z = ((z ^ (z >> 30)) * _M1) & _MASK64
-    z = ((z ^ (z >> 27)) * _M2) & _MASK64
-    return (z ^ (z >> 31)) & _MASK64
 
 
 def hash_uint64(world_seed: int, country_id: int, current_week: int, layer_id: int) -> int:
@@ -27,9 +19,7 @@ def hash_uint64(world_seed: int, country_id: int, current_week: int, layer_id: i
 def country_key(code: str) -> int:
     """Stable per-country hash input from its tag, never its array index (M42-006: the 1836 AI picked a
     different building when only the order of the country list changed, through the tie-break hash)."""
-    import zlib
-
-    return _mix64(zlib.crc32(str(code).encode("utf-8"))) & _MASK64
+    return code_key(code)
 
 
 def should_run_layer(current_week: int, country_id: int, period: int) -> bool:

@@ -185,7 +185,7 @@ def _no_repeated_keys(pairs: list) -> dict:
 def strict_unpack(raw: bytes) -> dict:
     """Decode a power-rules save refusing any map with a repeated key (else equal to the normal decode)."""
     import msgpack
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     try:
         return msgpack.unpackb(raw, raw=False, object_pairs_hook=_no_repeated_keys)
@@ -202,7 +202,7 @@ def is_payload(payload: Any) -> bool:
 
 
 def wrap(core, inner: dict) -> dict:
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     st = core.state
     bad = errors(st)
@@ -222,7 +222,7 @@ def wrap(core, inner: dict) -> dict:
 
 def unwrap(env: dict, ctx) -> tuple[dict, dict]:
     """Check an envelope against the running session's context: (inner payload, player record)."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     # what the file is comes first, so a forged mark or another version is not reported as "open it in a test game"
     if env.get("__experiment__") != EXPERIMENT_TAG or not _int(env.get("__save_format__")) \
@@ -252,7 +252,7 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
 
 
 def resolve_player(state, player: dict) -> int:
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     rows = np.nonzero(np.asarray(state.country_uid, dtype=np.int64) == int(player["uid"]))[0].tolist()
     if len(rows) != 1 or str(state.country_idx_to_code[int(rows[0])]) != player["code"]:

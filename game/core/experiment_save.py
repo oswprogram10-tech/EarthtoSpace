@@ -85,6 +85,7 @@ class ExperimentContext:
     # opens only its own saves
     data_sha256: str = ""  # ETS-M46 resource discovery: the hash of the deposit data the running session loaded
     endgame: bool = False  # ETS-M5C-ENDGAME-2100-A: the running session keeps the 2100 record (goes with any kind above)
+    modules: Any = None  # ETS-20-E01 kind "modules": the ``ModuleSet`` the running session has
 
 
 NO_CONTEXT = ExperimentContext(False, "", "")
@@ -92,7 +93,9 @@ NO_CONTEXT = ExperimentContext(False, "", "")
 
 def context_of(core) -> ExperimentContext:
     """The running session's experimental context (OFF sessions get NO_CONTEXT)."""
-    ctx = _state_context_of(core)
+    from game.content.saves import running_context  # which settings exist is listed there, not here
+
+    ctx = running_context(core)
     return replace(ctx, endgame=True) if getattr(core, "endgame", None) is not None else ctx
 
 
@@ -118,73 +121,6 @@ def is_endgame_payload(payload: Any) -> bool:
                                           or payload.get("__save_format__") == ENDGAME_SAVE_FORMAT)
 
 
-def _state_context_of(core) -> ExperimentContext:
-    st = getattr(core, "state", None)
-    d = getattr(st, "pol21", None) if st is not None else None
-    if not d:
-        farm = getattr(st, "m43_farm", None) if st is not None else None
-        if farm and str(farm.get("scenario_id", "")) == "scenario_1836":
-            from game.economy.farm_pilot import CONTEXT_KIND
-
-            return ExperimentContext(True, "scenario_1836", str(st.geo_map_id), CONTEXT_KIND)
-        treaty = getattr(st, "m44_treaty", None) if st is not None else None
-        if treaty and str(treaty.get("scenario_id", "")) == "scenario_1836":
-            from game.diplomacy.treaties import CONTEXT_KIND as _TREATY_KIND
-
-            return ExperimentContext(True, "scenario_1836", str(st.geo_map_id), _TREATY_KIND)
-        relief = getattr(st, "m45_relief", None) if st is not None else None
-        if relief and str(relief.get("scenario_id", "")) == "scenario_1836":
-            from game.economy.relief_pilot import CONTEXT_KIND as _RELIEF_KIND
-
-            return ExperimentContext(True, "scenario_1836", str(st.geo_map_id), _RELIEF_KIND)
-        journal = getattr(st, "m5a_journal", None) if st is not None else None
-        if journal and str(journal.get("scenario_id", "")) == "scenario_1957":
-            from game.history.civil_journal import CONTEXT_KIND as _JOURNAL_KIND
-
-            return ExperimentContext(True, "scenario_1957", str(st.geo_map_id), _JOURNAL_KIND)
-        settle = getattr(st, "m5b_settlement", None) if st is not None else None
-        if settle and str(settle.get("scenario_id", "")) == "scenario_2035":
-            # ETS-M5B: a running settlement test start opens only its own saves (Shackleton's or Arcadia's kind)
-            from game.space.settlement import site_spec as _settle_site
-
-            if getattr(st, "m5b_power", None):
-                # ETS-M5B combined: both tests in one game, a kind of its own per start
-                from game.space.settlement_power import session_kind as _pair_kind
-
-                return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _pair_kind(st))
-            return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _settle_site(st).kind)
-        power = getattr(st, "m5b_power", None) if st is not None else None
-        if power and str(power.get("scenario_id", "")) == "scenario_2035":
-            # ETS-M5B: a running game with the power rules opens power rules saves
-            from game.economy.power_rules import CONTEXT_KIND as _POWER_KIND
-
-            return ExperimentContext(True, "scenario_2035", str(st.geo_map_id), _POWER_KIND)
-        delivery = getattr(st, "m5c_delivery", None) if st is not None else None
-        if delivery:
-            # ETS-M5C-D04-SETTLEMENT-A: a running game with the setting opens its own saves of the same scenario and map
-            from game.economy.delivery_settlement import CONTEXT_KIND as _DELIVERY_KIND
-
-            return ExperimentContext(True, str(delivery.get("scenario_id", "")), str(st.geo_map_id), _DELIVERY_KIND)
-        resources = getattr(st, "m46_resources", None) if st is not None else None
-        if resources and str(resources.get("scenario_id", "")) == "scenario_1836":
-            from game.history.resource_discovery import CONTEXT_KIND as _RESOURCE_KIND
-
-            return ExperimentContext(True, "scenario_1836", str(st.geo_map_id), _RESOURCE_KIND,
-                                     str(resources.get("data_sha256", "")))
-        if st is not None and "BEL" in st.country_code_to_idx:
-            # ETS-M4-6: a running Belgium pilot game with ETS_M46_BELGIUM_PILOT=1 opens only pilot saves
-            from game.history.belgium_pilot import session_context
-
-            return session_context(core)
-        return NO_CONTEXT
-    from game.politics.pol21 import SCENARIO_1836
-
-    sid = str(d.get("scenario_id", ""))
-    if sid != SCENARIO_1836:
-        return NO_CONTEXT
-    return ExperimentContext(True, sid, str(st.geo_map_id), session_kind(st))
-
-
 def _with_treaty(st) -> bool:
     """ETS-M44 ideology diplomacy: the political experiment runs together with the treaty pilot."""
     treaty = getattr(st, "m44_treaty", None)
@@ -207,7 +143,7 @@ def is_experiment_payload(payload: Any) -> bool:
 
 def encode(core, inner: dict) -> dict:
     """Wrap a format-6 payload of an opted-in session; refuses anything else."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
     from game.politics.pol21 import SCENARIO_1836
 
     st = core.state
@@ -237,7 +173,7 @@ def encode(core, inner: dict) -> dict:
 
 def unwrap(env: dict, ctx: ExperimentContext | None) -> tuple[dict, dict]:
     """Check an experimental envelope against the running session: (inner payload, player record)."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
     from game.politics.pol21 import SCENARIO_1836
 
     from game.diplomacy.ideology_diplomacy import ENVELOPE_KIND_KEY
@@ -282,7 +218,7 @@ def unwrap(env: dict, ctx: ExperimentContext | None) -> tuple[dict, dict]:
 
 def resolve_player(state, player: dict) -> int:
     """The player's row by permanent UID; the code must agree. Never a row index from the file or the session."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     rows = np.nonzero(np.asarray(state.country_uid, dtype=np.int64) == int(player["uid"]))[0].tolist()
     if len(rows) != 1:

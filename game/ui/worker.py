@@ -11,12 +11,14 @@ from pathlib import Path
 from PySide6.QtCore import QThread, Signal
 
 from game.ai import evaluate_all_ai_countries
+from game.content.scenarios import DEFAULT_FILE
 from game.core.commands import (
     AckJournalCommand,
     BuildModuleCommand,
     CancelReliefOrderCommand,
     Command,
     DeliveryContractCommand,
+    ModuleCommand,
     PlaceReliefOrderCommand,
     ReleaseRegionCommand,
     RenameRegionCommand,
@@ -26,6 +28,7 @@ from game.core.commands import (
     SplitRegionCommand,
 )
 from game.economy import farm_pilot as _farm
+from game.core.blocks import state_blocks
 from game.core.buildings import build_reject_text
 from game.core.engine import SimulationCore
 from game import atomic_io
@@ -97,11 +100,12 @@ class SimWorker(QThread):
 
     def __init__(
         self,
-        scenario_path: str | Path = "data/scenario_2035.json",
+        scenario_path: str | Path = DEFAULT_FILE,
         player_country_id: int = 0,
         enable_m3: bool | None = None,
         parent=None,
         start_variant: str = "",
+        modules=None,  # ETS-20-E01: content modules of this window (game.kernel.modules.ModuleSet), None = as shipped
     ) -> None:
         super().__init__(parent)
         from game.space.settlement import site_of_variant  # ETS-M5B test starts (explicit only)
@@ -109,7 +113,7 @@ class SimWorker(QThread):
         if start_variant and site_of_variant(start_variant) is None:
             raise ValueError(f"알 수 없는 시작 방식입니다: {start_variant!r}")
         self._core = SimulationCore.load_scenario(scenario_path, m3_override=enable_m3,
-                                                  m5b_settlement=start_variant or None)
+                                                  m5b_settlement=start_variant or None, modules=modules)
         from game.core.experiment_save import context_of
 
         self._started = context_of(self._core)  # ETS-M5C-POST76: what this window was started with; never changes
@@ -123,6 +127,7 @@ class SimWorker(QThread):
         self._speed: int = 1
         self._step_once_budget: int = 0
         self._stop_requested: bool = False
+        self._ending: bool = False  # ``stop`` was called: the game is not taken up again after the thread has ended
         self._pending_save_paths: list[str] = []  # accepted manual saves, in the order accepted, each written once
         # ETS-M5C-POST76 R2: accepted saves whose name was free when it was chosen: they may only create that file. Kept until it is
         # written, so also a retry never replaces a file that somebody else made meanwhile
@@ -365,7 +370,7 @@ class SimWorker(QThread):
     def resume_after_refused_close(self) -> None:
         """The window refused to close after a failed final save: run again (start the thread anew if it has ended)."""
         with self._control_lock:
-            self._stop_requested = False
+            self._stop_requested = self._ending = False
             self._final_save_errors = []
         if not self.isRunning():
             self.start()
@@ -380,12 +385,25 @@ class SimWorker(QThread):
         True: it has ended, or never ran. False: it is still busy with that step. It is never killed, so this object
         must then be kept until ``wait()`` returns: Qt aborts the program when a running QThread is deleted. Safe to
         call again."""
+        with self._control_lock:
+            self._ending = True
         self.request_stop()
         ended = bool(self.wait(STOP_WAIT_MS))
-        if not ended:
+        if ended:  # also when the thread never ran, or left the game open for a retry of a failed save
+            with self._core_lock:
+                self._close_game(self._core)
+        else:
             log.warning("시뮬레이션 스레드가 %.1f초 안에 끝나지 않았습니다 — 하던 일(주 계산·저장·불러오기)을 마치면 끝납니다",
                         STOP_WAIT_MS / 1000)
         return ended
+
+    @staticmethod
+    def _close_game(core: SimulationCore) -> None:
+        """A game that is over. A module that cannot free what it opened stops neither the thread nor the window."""
+        try:
+            core.close()
+        except Exception:  # noqa: BLE001 - every other module was closed; nothing is left to undo
+            log.exception("게임을 닫는 중 추가 모듈에서 오류가 났습니다")
 
     def _drain_commands(self) -> list[Command]:
         cmds: list[Command] = []
@@ -499,6 +517,9 @@ class SimWorker(QThread):
                 from game.economy.delivery_settlement import REASON_KO as _DELIVERY_KO  # the text the window shows
 
                 self._say_refused(f"공급 계약 명령 거부 — {_DELIVERY_KO.get(str(reason), reason)}")
+            elif isinstance(cmd, ModuleCommand):
+                text = self._core.modules.reason_text(cmd.module_id, str(reason)) if self._core.modules is not None else str(reason)
+                self._say_refused(f"명령 거부 — {cmd.module_id}: {text}")
             elif isinstance(cmd, BuildModuleCommand):
                 self._say_refused(f"증설 거부 — {build_reject_text(str(reason))}")
             else:
@@ -512,6 +533,7 @@ class SimWorker(QThread):
         is sent through load_failed/status_message, and None is returned. On success the new player
         country id is returned and the game is paused.
         """
+        new_core = None
         try:
             from game.core.experiment_save import session_context
 
@@ -525,9 +547,7 @@ class SimWorker(QThread):
             _bp.check_loaded(new_core, ctx)
             pilot = _bp.state_has_pilot(new_core.state)
             n_c_new = int(new_core.state.country_id.shape[0])
-            if pilot or new_core.state.pol21 or new_core.state.m43_farm or new_core.state.m44_treaty \
-                    or new_core.state.m45_relief or new_core.state.m5a_journal or new_core.state.m5b_settlement \
-                    or new_core.state.m5b_power or new_core.state.m5c_delivery or new_core.state.m46_resources:
+            if pilot or (state_blocks().any_on(new_core.state) and new_core.player_country_id >= 0):
                 new_pcid = int(new_core.player_country_id)  # restored by permanent UID, never by row index
             else:
                 new_pcid = p_cid if 0 <= p_cid < n_c_new else 0
@@ -538,17 +558,20 @@ class SimWorker(QThread):
             explained = save_kind.opened_text(Path(load_p).name, save_kind.read_kind(load_p), save_kind.kind_of(new_core),
                                               save_kind.session_kind(self._started))
         except Exception as exc:
+            if new_core is not None:  # it was opened but does not replace the running game
+                self._close_game(new_core)
             reason = str(exc) if isinstance(exc, SaveLoadError) else f"예상치 못한 오류 ({type(exc).__name__}: {exc})"
             more = save_kind.missing_settings_text(save_kind.read_kind(load_p), save_kind.session_kind(self._started))
             self.load_failed.emit(reason + more)
             self.status_message.emit(f"불러오기 실패: {reason} — 현재 게임은 그대로입니다")
             return None
         with self._core_lock, self._control_lock:
-            self._core = new_core
+            old_core, self._core = self._core, new_core
             self._timeline = new_timeline  # journal "확인" clicks made before this load are now stale
             self._player_country_id = new_pcid
             self._paused = True
             self._meta_n_countries = n_c_new
+        self._close_game(old_core)
         # Deliver the generation on the GUI thread before the new game is displayed.
         self.timeline_changed.emit(new_timeline)
         self.scenario_meta_changed.emit(new_meta)
@@ -637,6 +660,11 @@ class SimWorker(QThread):
                         do_step = False
 
             if stopping:
+                with self._control_lock:  # a failed save may be tried again, or the player goes on with this very game
+                    over = self._ending or not (self._final_save_errors or self._refused)
+                if over:
+                    with self._core_lock:
+                        self._close_game(self._core)
                 break
 
             if load_p is not None:

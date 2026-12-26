@@ -22,6 +22,8 @@ from pathlib import Path
 
 import numpy as np
 
+from game.kernel.ids import next_after, uids_from_ids  # noqa: F401 - both are part of this module for its users
+
 REGISTRY_PATH = Path(__file__).resolve().parents[2] / "data" / "country_uids.json"
 UNMAPPED_COUNTRY_UID_BASE = 1_000_000
 
@@ -57,18 +59,6 @@ def country_uids(codes: list[str], given: list[int | None] | None = None) -> tup
     if out.size and (len(set(out.tolist())) != out.size or out.min() <= 0):
         raise ValueError(f"country UIDs must be positive and unique: {dict(zip(codes, out.tolist()))}")
     return out, warnings
-
-
-def uids_from_ids(ids: list[int | None]) -> np.ndarray:
-    """Pop/building UIDs from scenario ids: the ids themselves when all are given, positive and unique."""
-    n = len(ids)
-    if n and all(i is not None and int(i) > 0 for i in ids) and len(set(int(i) for i in ids)) == n:
-        return np.asarray([int(i) for i in ids], dtype=np.int64)
-    return np.arange(1, n + 1, dtype=np.int64)
-
-
-def next_after(uids: np.ndarray, current: int = 0) -> int:
-    return max(int(current), int(uids.max()) + 1 if uids.size else 1)
 
 
 def issue_pop_uid(state) -> int:

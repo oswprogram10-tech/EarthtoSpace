@@ -1,0 +1,51 @@
+후보 빠른 시험에서 건너뛴 130개의 이유(1.0도 같은 130개를 건너뜀)
+  20  approved 2E ZIP not present (.m421a-inputs/, not versioned)
+  14  EARTHTOSPACE_SKY_KERNEL_DIR not set: NAIF/JPL kernels are not in the repository
+  11  the official kernels are not in the repository: the satellites on real files are NOT checked here
+  10  official kernels are external: set EARTHTOSPACE_SKY_KERNEL_DIR and ETS_TEST_SKY_SATELLITE_DIR
+  10  approved 2E ZIP not available here
+   8  real Windows windows
+   6  EARTHTOSPACE_SKY_KERNEL_DIR has no kernels: real-date rendering NOT checked here
+   5  the official plu060.bsp and DE440 are not in the repository: Pluto and Charon on the real file are NOT checked here (NOT_RUN)
+   5  approved 2E ZIP not available here (lock path tested instead)
+   5  real Windows input
+   5  local DEM cache / model kit not built
+   3  the official DE440 set, the five satellite kernels and plu060.bsp are not in the repository: the pluto rows on the real files are NOT checked here (NOT_RUN)
+   3  no local detail scenes (needs the local DEM cache and model kit)
+   3  local world scenes not built
+   2  real-window GPU check runs on Windows desktops only
+   2  no kernels: the REAL files are not checked here
+   1  (standalone) XOpenDisplay: cannot open display
+   1  no kernels: the dated app flow is NOT checked here
+   1  B group needs the 2E canon
+   1  needs a proposable bill
+   1  markers are drawn over the GPU globe; this offscreen platform has no GL
+   1  a real Windows sharing lock
+   1  this host cannot make ads (Windows-only or case-insensitive)
+   1  alternate data streams are NTFS only
+   1  Khronos glTF-Validator not installed here: official cross-check NOT run
+   1  short official Horizons samples are not in the repository
+   1  the official satellite kernels are not in the repository
+   1  EARTHTOSPACE_SKY_KERNEL_DIR not set
+   1  EARTHTOSPACE_SKY_KERNEL_DIR has no psyche_v01.tpc: the mission kernel is not in the repository
+   1  local scenes/kit not built (tools/m5d_detail_kit.py, tools/m5d_detail_map.py)
+   1  local scenes not built
+   1  local scenes / kit not built
+   1  model kit not built
+   1  glslangValidator not installed: strict compile NOT checked here
+
+느린 시험(slow) 18개, 후보:
+test_b2_fix02_layout.py :  3 passed, 7 deselected in 29.15s 
+test_b2_fix02_pkg.py :  1 skipped, 9 deselected in 0.07s 
+test_b2_fix03_rows.py :  1 passed, 2 deselected in 8.70s 
+test_endgame_foundation.py_-k 1836 :  1 passed, 46 deselected in 60.16s (0:01:00) 
+test_endgame_foundation.py_-k 1957 :  1 passed, 46 deselected in 10.27s 
+test_endgame_foundation.py_-k 2035 :  1 passed, 46 deselected in 8.68s 
+test_m46_1836_closeout.py :  1 passed, 25 deselected in 39.39s 
+test_m46_1836_pop candidate.py :  1 passed, 14 deselected in 19.40s 
+test_m5b_civil_cargo endpoint save.py :  1 passed, 24 deselected in 18.27s 
+test_m5b_procurement_guard.py :  1 passed, 15 deselected in 1.12s 
+test_region_edit_e2e.py :  1 passed, 26 deselected in 1.50s 
+test_research_pacing_1957.py :  1 passed, 2 deselected in 2.95s 
+test_smoke_scenarios.py :  3 passed, 3 deselected in 9.61s 
+test_m4_0_indexes.py : 1 passed, 8 deselected in 1.35s

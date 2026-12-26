@@ -37,6 +37,7 @@ if getattr(sys, "frozen", False) or os.environ.get("EARTHTOSPACE_SELFTEST"):
         configure_numba_cache()
     except CacheDirError as _exc:  # reported by main(); an explicit NUMBA_CACHE_DIR is never silently replaced
         _CACHE_ERROR = _exc
+from game.content.scenarios import DEFAULT_FILE  # noqa: E402
 from game.ui.country_select import CountrySelectDialog  # noqa: E402
 from game.ui.main_window import MainWindow  # noqa: E402
 from game.ui.theme import AEROSPACE_TELEMETRY_QSS  # noqa: E402
@@ -54,7 +55,7 @@ def resolve_data_path(rel_path: str | Path) -> Path:
 def launch_m2_app() -> int:
     """Configure OpenGL 3.3 Core, Numba cache, and launch the M2 playable application."""
     configure_numba_cache()
-    scenario = resolve_data_path("data/scenario_2035.json")
+    scenario = resolve_data_path(DEFAULT_FILE)
     warmup_numba_kernels(resolve_data_path("data/m1_scenario.json"))
 
     fmt = QSurfaceFormat()

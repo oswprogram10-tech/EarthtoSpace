@@ -112,7 +112,7 @@ def _int(x) -> bool:
 def canonical_countries() -> tuple[tuple[int, str], ...]:
     """((permanent country UID, code), ...) of the pilot scenario file in UID order, with the loader's own UID rule.
     Read once; a file that is not the pilot scenario is refused."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
     from game.core.uids import country_uids
 
     try:
@@ -213,7 +213,7 @@ def _no_repeated_keys(pairs: list) -> dict:
 def strict_unpack(raw: bytes) -> dict:
     """Decode a pilot save like the normal load, but refuse the whole file if any map repeats a key."""
     import msgpack
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     try:
         return msgpack.unpackb(raw, raw=False, object_pairs_hook=_no_repeated_keys)
@@ -226,7 +226,7 @@ def strict_unpack(raw: bytes) -> dict:
 
 def wrap(core, inner: dict) -> dict:
     """The envelope of a pilot game; a state that has BEL but is not the canonical pilot is never written."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     st = core.state
     errs = state_errors(st)
@@ -249,7 +249,7 @@ _ENVELOPE_KEYS = frozenset({"__save_format__", "__experiment__", "__experiment_v
 
 def unwrap(env: dict, ctx) -> tuple[dict, dict]:
     """Check an envelope against the running session's context: (inner payload, player record)."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     if ctx is None or not getattr(ctx, "opt_in", False) or getattr(ctx, "kind", "") != CONTEXT_KIND \
             or getattr(ctx, "scenario_id", "") != SCENARIO_ID or not enabled():
@@ -285,7 +285,7 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
 
 def resolve_player(state, player: dict) -> int:
     """The player's row by permanent UID; the code must agree. Never a row index from the file or the session."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     rows = np.nonzero(np.asarray(state.country_uid, dtype=np.int64) == int(player["uid"]))[0].tolist()
     if len(rows) != 1 or str(state.country_idx_to_code[int(rows[0])]) != player["code"]:
@@ -298,7 +298,7 @@ def check_loaded(core, ctx, envelope: bool = False) -> None:
     running one: a game with BEL (in either country mapping, or from a pilot envelope) has country mappings that
     match the actual country list, is a canonical pilot game, the running session is an opted-in pilot session, and
     the player came from the file (a valid row). A game without BEL passes unchanged. Raises SaveLoadError."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     st = core.state
     if not envelope and not state_has_pilot(st):

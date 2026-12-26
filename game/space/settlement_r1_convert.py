@@ -127,7 +127,8 @@ def _check_paths(src: Path, dst: Path | None) -> None:
 
 
 def _load_bytes(data: bytes, ctx, tmp: Path):
-    from game.core.persistence import SaveLoadError, load_simulation
+    from game.core.errors import SaveLoadError
+    from game.core.persistence import load_simulation
 
     p = tmp / "source.sav"
     p.write_bytes(data)  # the exact bytes that were checked, not the path again

@@ -191,7 +191,8 @@ def test_failed_write_leaves_the_target_untouched(tmp_path: Path, content: dict)
 
 
 def test_not_wired_into_engine_saves_or_state_hash():
-    for f in ("game/core/engine.py", "game/core/persistence.py", "game/core/state.py", "game/core/snapshot.py"):
+    for f in ("game/core/engine.py", "game/core/persistence.py", "game/core/state.py", "game/core/snapshot.py",
+              *(p.relative_to(ROOT) for p in (ROOT / "game" / "content").rglob("*.py"))):
         assert "static_bundle" not in (ROOT / f).read_text(encoding="utf-8"), f
 
 

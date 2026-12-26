@@ -1,0 +1,5 @@
+8 jobs x 4 arrays of 1M numbers        ms workers=1    0.05 ->    0.05   workers=2    3.96 ->    0.64   extra memory MB    0.01 ->    0.00
+8 jobs x 200 arrays (like SimState)    ms workers=1    1.01 ->    1.72   workers=2    1.70 ->    2.40   extra memory MB    0.24 ->    0.20
+8 jobs x dict of 1,000 records         ms workers=1    0.01 ->   16.94   workers=2    0.53 ->   17.97   extra memory MB    0.00 ->    2.47
+8 jobs x list of 1M numbers            ms workers=1    0.02 ->  136.23   workers=2    0.55 ->  138.75   extra memory MB    0.00 ->   64.00
+8 jobs x list of 2,000 arrays          ms workers=1    0.02 ->   12.83   workers=2    0.51 ->   13.60   extra memory MB    0.00 ->    1.43

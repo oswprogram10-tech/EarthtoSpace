@@ -123,12 +123,12 @@ class Probe:
             probe.end = {int(u): float(c) for u, c in zip(state.pop_uid.tolist(), state.pop_cash.tolist())}
             return probe._s8(state)
 
-        E._income.begin = begin
+        IL.begin = begin
         E.stage8_pops_lifecycle = s8
         return self
 
     def __exit__(self, *exc):
-        E._income.begin = self._begin
+        IL.begin = self._begin
         E.stage8_pops_lifecycle = self._s8
 
 

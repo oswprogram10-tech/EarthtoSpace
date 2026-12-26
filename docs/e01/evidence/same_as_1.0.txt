@@ -1,0 +1,8 @@
+1.0 7f7f2ba 과 후보 3b35c32(게임 코드는 마지막 커밋까지 같음)를 tools/e01_compare.py로 비교
+
+[같은 명령으로 진행: trace]
+IDENTICAL: 30 cases, 57813 values compared, 0 differences
+
+[1.0 저장 열기: open]
+IDENTICAL: 30 cases, 821 values compared, 0 differences
+30 saves 540 openings 252 opened

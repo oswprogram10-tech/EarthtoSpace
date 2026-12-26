@@ -565,83 +565,12 @@ def load_scenario_into_state(
                     "signed_week": 0,
                 })
 
-    _maybe_enable_pol21(state, pol21, pol21_profile, str(raw.get("scenario_id", "")), civil)
-    # ETS-M43-C: the isolated 1836 farm-research pilot (OFF unless farm_pilot=True or ETS_M43C_FARM_PILOT=1)
-    from game.economy.farm_pilot import maybe_enable as _farm_maybe_enable
+    # the test settings of the game, each OFF unless asked for here or by its own environment switch (game.content.starts)
+    from game.content.starts import switch_on
 
-    _farm_maybe_enable(state, farm_pilot, str(raw.get("scenario_id", "")))
-    # ETS-M44-A: the isolated 1836 treaty pilot (OFF unless treaty_pilot=True or ETS_M44A_TREATY_PILOT=1)
-    from game.diplomacy.treaties import maybe_enable as _treaty_maybe_enable
-
-    # ETS-M44 ideology diplomacy: the only switch that lets the treaty pilot run with the political experiment
-    from game.diplomacy import ideology_diplomacy as _ideo
-
-    _treaty_maybe_enable(state, treaty_pilot, str(raw.get("scenario_id", "")),
-                         allow_pol21=_ideo.requested(ideology_diplomacy))
-    _ideo.check_enabled(state, ideology_diplomacy)
-    # ETS-M45-CIVIL-SLICE: the isolated 1836 relief procurement pilot (OFF unless relief_pilot=True or
-    # ETS_M45_RELIEF_PILOT=1); never together with the other experimental settings above
-    from game.economy.relief_pilot import maybe_enable as _relief_maybe_enable
-
-    _relief_maybe_enable(state, relief_pilot, str(raw.get("scenario_id", "")))
-    # ETS-M5A-CIVIL-JOURNAL-R1: the isolated 1957 civilian journal entry (OFF unless civil_journal=True or
-    # ETS_M5A_CIVIL_JOURNAL=1); 1957 only, never together with the other experimental settings above
-    from game.history.civil_journal import maybe_enable as _journal_maybe_enable
-
-    _journal_maybe_enable(state, civil_journal, str(raw.get("scenario_id", "")))
-    # ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1: the 2035 Shackleton uncrewed test start (OFF unless m5b_settlement=True;
-    # the ETS_M5B_SETTLEMENT flag only offers that start in the dialog); 2035 only, never with another test setting.
-    # ETS-M5B-ARCADIA-SETTLEMENT-FLOW-R1: m5b_settlement="m5b_arcadia_passengers" = the Arcadia passenger test instead
-    from game.space.settlement import maybe_enable as _settle_maybe_enable
-
-    _settle_maybe_enable(state, m5b_settlement, str(raw.get("scenario_id", "")))
-    # ETS-M46-RESOURCE-DISCOVERY-R1: 1836 resource visibility and yearly discovery (OFF unless resource_discovery=True or
-    # ETS_M46_RESOURCE_DISCOVERY=1); 1836 only, never together with the other experimental settings above
-    from game.history.resource_discovery import maybe_enable as _resource_maybe_enable
-
-    _resource_maybe_enable(state, resource_discovery, str(raw.get("scenario_id", "")), resource_data)
-    # ETS-M5B-POWER-RULES-R1: the 2035 electricity fixes (OFF unless m5b_power=True or ETS_M5B_POWER_RULES=1); 2035 only,
-    # never together with another experimental setting above, except the settlement test when the start also asks for
-    # the combined test (ETS-M5B-COMBINED-SETTLEMENT-ENVELOPE-R1: m5b_combined=True or ETS_M5B_COMBINED=1)
-    from game.economy.power_rules import maybe_enable as _power_maybe_enable
-    from game.space import settlement_power as _pair
-
-    _power_maybe_enable(state, m5b_power, str(raw.get("scenario_id", "")), with_settlement=_pair.requested(m5b_combined))
-    _pair.check_enabled(state, m5b_combined)
-    # ETS-M5C-D04-SETTLEMENT-A: payment for delivered oxygen/water by contract (OFF unless m5c_delivery=True or
-    # ETS_M5C_DELIVERY_SETTLEMENT=1); last, because it is never combined with any setting above
-    from game.economy.delivery_settlement import maybe_enable as _delivery_maybe_enable
-
-    _delivery_maybe_enable(state, m5c_delivery, str(raw.get("scenario_id", "")))
+    switch_on(state, str(raw.get("scenario_id", "")), {
+        "pol21": pol21, "pol21_profile": pol21_profile, "civil": civil, "farm_pilot": farm_pilot, "treaty_pilot": treaty_pilot,
+        "ideology_diplomacy": ideology_diplomacy, "relief_pilot": relief_pilot, "civil_journal": civil_journal,
+        "m5b_settlement": m5b_settlement, "resource_discovery": resource_discovery, "resource_data": resource_data,
+        "m5b_power": m5b_power, "m5b_combined": m5b_combined, "m5c_delivery": m5c_delivery})
     return state
-
-
-def _maybe_enable_pol21(state: SimState, pol21: bool | None, profile: str | Path | None, scenario_id: str = "",
-                        civil: bool | None = None) -> None:
-    from game.politics import civil_transition as _civil
-    from game.politics import pol21 as _pol21
-
-    requested = _pol21.env_requested() if pol21 is None else bool(pol21)
-    want_civil = _civil.env_requested() if civil is None else bool(civil)
-    if not requested:
-        if civil:
-            raise _civil.CivilError("정치운동·헌정 전환은 2.1B/C 정치 실험(1836)을 함께 켤 때만 쓸 수 있습니다")
-        return
-    from game.history.belgium_pilot import SCENARIO_ID as _BEL_PILOT
-
-    if scenario_id == _BEL_PILOT:  # ETS-M4-6: the Belgium pilot is not combined with the politics experiments
-        if pol21:
-            raise _pol21.Pol21Error("M4-2.1B 정치 실험은 벨기에 플레이 파일럿(M4-6) 시나리오와 함께 켤 수 없습니다")
-        _pol21.log.warning("ETS_POL21_EXPERIMENT ignored: %s keeps the default 1836 politics", scenario_id)
-        return
-    if profile is None and pol21 is None:
-        profile = _pol21.env_profile()
-    if int(state.pop_model_version) != 2:
-        if pol21:
-            raise _pol21.Pol21Error("M4-2.1B 정치 런타임은 인구 모델 2(1836 시나리오)에서만 켤 수 있습니다")
-        _pol21.log.warning("ETS_POL21_EXPERIMENT ignored: pop model %s scenario keeps legacy politics",
-                           state.pop_model_version)
-        return
-    _pol21.enable(state, profile, scenario_id=scenario_id)
-    if want_civil:
-        _civil.enable(state)  # ETS-M44-CIVIL-TRANSITION: its own block inside pol21 (absent = OFF)

@@ -29,7 +29,7 @@ import msgpack
 from endgame.settlement import (EndgameLedger, EndgameRecordError, digest, evidence_error, from_payload, is_pair, pair_with,
                                 to_payload)
 from game.core.experiment_save import ENDGAME_SAVE_FORMAT, ENDGAME_TAG
-from game.core.persistence import SaveLoadError
+from game.core.errors import SaveLoadError
 
 VERSION = 2
 _KEYS = {"__save_format__", "__experiment__", "__experiment_version__", "inner", "inner_sha256", "record", "record_sha256",

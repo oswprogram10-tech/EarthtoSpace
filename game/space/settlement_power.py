@@ -110,7 +110,7 @@ def raw_marks_envelope(raw: bytes) -> bool:
 def strict_unpack(raw: bytes) -> dict:
     """Decode a combined save refusing any map with a repeated key (else equal to the normal decode)."""
     import msgpack
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     try:
         return msgpack.unpackb(raw, raw=False, object_pairs_hook=_power._no_repeated_keys)
@@ -122,7 +122,7 @@ def strict_unpack(raw: bytes) -> dict:
 
 
 def wrap(core, inner: dict) -> dict:
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     st = core.state
     bad = _settle.errors(st) + _power.errors(st)
@@ -142,7 +142,7 @@ def wrap(core, inner: dict) -> dict:
 
 def refuse_single(ctx) -> None:
     """A single-test envelope opened from a combined game: say so (the single tests' own words do not fit here)."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     if str(getattr(ctx, "kind", "")).startswith(_KIND):
         raise SaveLoadError(MSG_SINGLE_IN_COMBINED)
@@ -150,7 +150,7 @@ def refuse_single(ctx) -> None:
 
 def unwrap(env: dict, ctx) -> tuple[dict, dict]:
     """Check an envelope against the running session's context: (inner payload, player record)."""
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     # what the file is comes first, then whether this session may open it (same order as the power rules envelope)
     if env.get("__experiment__") != TAG or not _power._int(env.get("__save_format__")) \

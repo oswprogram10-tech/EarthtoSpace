@@ -17,6 +17,7 @@ import msgpack
 import numpy as np
 import zstandard as zstd
 
+from game.core.blocks import state_blocks
 from game.core.constants import (
     ESCROW_DELIVERED,
     ESCROW_EMPTY,
@@ -26,6 +27,7 @@ from game.core.constants import (
     MAX_ROUTE_HOPS,
 )
 from game.core.engine import SimulationCore
+from game.core.errors import SaveLoadError
 from game.core.state import SimState
 
 # Version 0 = saves written before the version key existed (same layout). Bump when the layout changes.
@@ -85,69 +87,24 @@ _GROUP_KEY: dict[str, str] = {
 _GROUP_OVERRIDE: dict[str, str] = {"escrow_settled_count_by_region": "region"}
 
 
-class SaveLoadError(Exception):
-    """A save file that cannot be loaded; str(exc) is a Korean reason for the player."""
+def _save_desk():
+    """The save envelopes of the game (``game.content.saves``)."""
+    from game.content.saves import DESK
+
+    return DESK
 
 
 def _encode_state(state: SimState) -> dict[str, Any]:
     from game.politics.ideology_registry import POLITICS_MODEL_VERSION
 
+    blocks = state_blocks()
     payload: dict[str, Any] = {_VERSION_KEY: SAVE_FORMAT_VERSION, _POLITICS_KEY: int(POLITICS_MODEL_VERSION)}
     for f in fields(SimState):
         val = getattr(state, f.name)
-        if f.name == "pol21":
-            if val:  # M4-2.1B/C runtime block; OFF writes nothing (OFF saves stay byte-identical)
-                from game.politics.pol21 import encode as _pol21_encode
-
-                payload[f.name] = _pol21_encode(state)
-            continue
-        if f.name == "m43_farm":
-            if val:  # M4-3C farm pilot block; OFF writes nothing (OFF saves stay byte-identical)
-                from game.economy.farm_pilot import encode as _farm_encode
-
-                payload[f.name] = _farm_encode(state)
-            continue
-        if f.name == "m44_treaty":
-            if val:  # M4-4A treaty pilot block; OFF writes nothing (OFF saves stay byte-identical)
-                from game.diplomacy.treaties import encode as _treaty_encode
-
-                payload[f.name] = _treaty_encode(state)
-            continue
-        if f.name == "m45_relief":
-            if val:  # M4-5 relief pilot block; OFF writes nothing (OFF saves stay byte-identical)
-                from game.economy.relief_pilot import encode as _relief_encode
-
-                payload[f.name] = _relief_encode(state)
-            continue
-        if f.name == "m5a_journal":
-            if val:  # M5-A civilian journal block; OFF writes nothing (OFF saves stay byte-identical)
-                from game.history.civil_journal import encode as _journal_encode
-
-                payload[f.name] = _journal_encode(state)
-            continue
-        if f.name == "m5b_settlement":
-            if val:  # M5-B settlement test block; OFF writes nothing (OFF saves stay byte-identical)
-                from game.space.settlement import encode as _settle_encode
-
-                payload[f.name] = _settle_encode(state)
-            continue
-        if f.name == "m5b_power":
-            if val:  # M5-B power rules block; OFF writes nothing (OFF saves stay byte-identical)
-                from game.economy.power_rules import encode as _power_encode
-
-                payload[f.name] = _power_encode(state)
-            continue
-        if f.name == "m5c_delivery":
-            if val:  # M5-C delivery settlement block; OFF writes nothing (OFF saves stay byte-identical)
-                from game.economy.delivery_settlement import encode as _delivery_encode
-
-                payload[f.name] = _delivery_encode(state)
-            continue
-        if f.name == "m46_resources":
-            if val:  # M4-6 resource discovery block; OFF writes nothing (OFF saves stay byte-identical)
-                from game.history.resource_discovery import encode as _resource_encode
-
-                payload[f.name] = _resource_encode(state)
+        if f.name in blocks.fields:  # an optional part of the game; OFF writes nothing (OFF saves stay byte-identical)
+            saved = blocks.encode(f.name, state)
+            if saved is not None:
+                payload[f.name] = saved
             continue
         if isinstance(val, np.ndarray):
             payload[f.name] = {
@@ -188,8 +145,7 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
             raise SaveLoadError(f"형식 {version} 저장 파일에 있을 수 없는 지리 항목이 있습니다(손상): " + ", ".join(present))
     kwargs: dict[str, Any] = {}
     for f in fields(SimState):
-        if f.name not in payload or f.name in ("pol21", "m43_farm", "m44_treaty", "m45_relief", "m5a_journal",
-                                                  "m5b_settlement", "m5b_power", "m5c_delivery", "m46_resources"):
+        if f.name not in payload or f.name in state_blocks().fields:  # those need the finished state: below
             continue
         raw = payload[f.name]
         try:
@@ -217,69 +173,7 @@ def _decode_state(payload: dict[str, Any]) -> SimState:
         state.next_region_uid = int(state.region_uid.max()) + 1 if n_r else 1
     if "country_uid" not in payload or "pop_uid" not in payload or "bldg_uid" not in payload:
         _add_uids(state, payload)
-    if payload.get("pol21"):
-        from game.politics.pol21 import Pol21Error, decode as _pol21_decode
-
-        try:
-            state.pol21 = _pol21_decode(payload["pol21"], state)
-        except (Pol21Error, KeyError, TypeError, ValueError) as exc:
-            raise SaveLoadError(f"정치 런타임(2.1B/C) 저장 블록이 손상되었습니다 ({exc})") from exc
-    if payload.get("m43_farm"):
-        from game.economy.farm_pilot import FarmPilotError, decode as _farm_decode
-
-        try:
-            state.m43_farm = _farm_decode(payload["m43_farm"], state)
-        except (FarmPilotError, KeyError, TypeError, ValueError) as exc:
-            raise SaveLoadError(f"농업 시험판(M4-3C) 저장 블록이 손상되었습니다 ({exc})") from exc
-    if payload.get("m44_treaty"):
-        from game.diplomacy.treaties import TreatyPilotError, decode as _treaty_decode
-
-        try:
-            state.m44_treaty = _treaty_decode(payload["m44_treaty"], state)
-        except (TreatyPilotError, KeyError, TypeError, ValueError) as exc:
-            raise SaveLoadError(f"조약 시험판(M4-4A) 저장 블록이 손상되었습니다 ({exc})") from exc
-    if payload.get("m45_relief"):
-        from game.economy.relief_pilot import ReliefPilotError, decode as _relief_decode
-
-        try:
-            state.m45_relief = _relief_decode(payload["m45_relief"], state)
-        except (ReliefPilotError, KeyError, TypeError, ValueError) as exc:
-            raise SaveLoadError(f"구호 조달 시험판(M4-5) 저장 블록이 손상되었습니다 ({exc})") from exc
-    if payload.get("m5a_journal"):
-        from game.history.civil_journal import JournalPilotError, decode as _journal_decode
-
-        try:
-            state.m5a_journal = _journal_decode(payload["m5a_journal"], state)
-        except (JournalPilotError, KeyError, TypeError, ValueError) as exc:
-            raise SaveLoadError(f"역사 저널 시험판(M5-A) 저장 블록이 손상되었습니다 ({exc})") from exc
-    if payload.get("m5b_settlement"):
-        from game.space.settlement import SettlementError, block_name as _settle_name, decode as _settle_decode
-
-        try:
-            state.m5b_settlement = _settle_decode(payload["m5b_settlement"], state)
-        except (SettlementError, KeyError, TypeError, ValueError) as exc:
-            raise SaveLoadError(f"{_settle_name(payload['m5b_settlement'])}(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
-    if payload.get("m5b_power"):
-        from game.economy.power_rules import PowerRulesError, decode as _power_decode
-
-        try:
-            state.m5b_power = _power_decode(payload["m5b_power"], state)
-        except (PowerRulesError, KeyError, TypeError, ValueError) as exc:
-            raise SaveLoadError(f"[잘못된 저장] 전력 규칙 시험(M5-B) 저장 블록이 손상되었습니다 ({exc})") from exc
-    if payload.get("m5c_delivery"):
-        from game.economy.delivery_settlement import DeliveryError, decode as _delivery_decode
-
-        try:
-            state.m5c_delivery = _delivery_decode(payload["m5c_delivery"], state)
-        except (DeliveryError, KeyError, TypeError, ValueError, OverflowError) as exc:
-            raise SaveLoadError(f"[잘못된 저장] 생명유지 실인도 정산 시험(M5-C) 저장 블록이 손상되었습니다 ({exc})") from exc
-    if payload.get("m46_resources"):
-        from game.history.resource_discovery import ResourcePilotError, decode as _resource_decode
-
-        try:
-            state.m46_resources = _resource_decode(payload["m46_resources"], state)
-        except (ResourcePilotError, KeyError, TypeError, ValueError) as exc:
-            raise SaveLoadError(f"자원 발견 시험판(M4-6) 저장 블록이 손상되었습니다 ({exc})") from exc
+    state_blocks().decode_into(state, payload, SaveLoadError)
     if version == 2 and state.province_uid.shape[0] > 0 and state.province_kind.shape[0] == state.province_uid.shape[0]:
         # Format 2 had no fingerprint: compute it from the arrays; geography_errors still checks them.
         from game.geo.regions import STATIC_GEO_FIELDS, static_geo_hash
@@ -565,33 +459,7 @@ def validate_loaded_state(state: SimState) -> list[str]:
     from game.core.owners import owner_errors
 
     errors.extend(owner_errors(state))  # M42-012: building owners point at a real country / pop / corporation
-    from game.politics.pol21 import errors as pol21_errors
-
-    errors.extend(pol21_errors(state))  # M4-2.1B/C runtime block (empty when OFF)
-    from game.economy.farm_pilot import errors as farm_errors
-
-    errors.extend(farm_errors(state))  # M4-3C farm pilot block (empty when OFF)
-    from game.diplomacy.treaties import errors as treaty_errors
-
-    errors.extend(treaty_errors(state))  # M4-4A treaty pilot block (empty when OFF)
-    from game.economy.relief_pilot import errors as relief_errors
-
-    errors.extend(relief_errors(state))  # M4-5 relief pilot block (empty when OFF)
-    from game.history.civil_journal import errors as journal_errors
-
-    errors.extend(journal_errors(state))  # M5-A civilian journal block (empty when OFF)
-    from game.space.settlement import errors as settle_errors
-
-    errors.extend(settle_errors(state))  # M5-B settlement test block (empty when OFF)
-    from game.economy.power_rules import errors as power_errors
-
-    errors.extend(power_errors(state))  # M5-B power rules block (empty when OFF)
-    from game.economy.delivery_settlement import errors as delivery_errors
-
-    errors.extend(delivery_errors(state))  # M5-C delivery settlement block (empty when OFF)
-    from game.history.resource_discovery import errors as resource_errors
-
-    errors.extend(resource_errors(state))  # M4-6 resource discovery block (empty when OFF)
+    errors.extend(state_blocks().errors(state))  # the optional parts (nothing when OFF)
     return errors
 
 
@@ -619,63 +487,8 @@ def save_simulation(core: SimulationCore, path: str | Path) -> Path:
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = _encode_state(core.state)
-    from game.history import belgium_pilot as _bp
-
-    if _bp.state_has_pilot(core.state):
-        # ETS-M4-6: a Belgium pilot game gets its own envelope (scenario, pilot flag, canonical country UIDs and the
-        # player by permanent UID); it is never a normal format-6 save. Games without BEL are written as before.
-        payload = _bp.wrap(core, payload)
-    elif core.state.pol21:
-        # ETS-M421BC-FIX P0: an opted-in experimental game is never written as a normal format-6 save (an older
-        # version would drop its political block); it gets its own envelope every existing loader refuses.
-        from game.core.experiment_save import encode as _xs_encode
-
-        payload = _xs_encode(core, payload)
-    elif core.state.m43_farm:
-        # ETS-M43-C: the farm pilot gets its own envelope too (never a normal format-6 save)
-        from game.economy.farm_pilot import wrap as _farm_wrap
-
-        payload = _farm_wrap(core, payload)
-    elif core.state.m44_treaty:
-        # ETS-M44-A: the treaty pilot gets its own envelope too (never a normal format-6 save)
-        from game.diplomacy.treaties import wrap as _treaty_wrap
-
-        payload = _treaty_wrap(core, payload)
-    elif core.state.m45_relief:
-        # ETS-M45-CIVIL-SLICE: the relief pilot gets its own envelope too (never a normal format-6 save)
-        from game.economy.relief_pilot import wrap as _relief_wrap
-
-        payload = _relief_wrap(core, payload)
-    elif core.state.m5a_journal:
-        # ETS-M5A-CIVIL-JOURNAL-R1: the 1957 journal gets its own envelope too (never a normal format-6 save)
-        from game.history.civil_journal import wrap as _journal_wrap
-
-        payload = _journal_wrap(core, payload)
-    elif core.state.m5b_settlement and core.state.m5b_power:
-        # ETS-M5B-COMBINED-SETTLEMENT-ENVELOPE-R1: both tests in one game get a third envelope, never one of the single ones
-        from game.space.settlement_power import wrap as _pair_wrap
-
-        payload = _pair_wrap(core, payload)
-    elif core.state.m5b_settlement:
-        # ETS-M5B-SHACKLETON-FIRST-SETTLEMENT-R1: the settlement test gets its own envelope (never a normal format-6 save)
-        from game.space.settlement import wrap as _settle_wrap
-
-        payload = _settle_wrap(core, payload)
-    elif core.state.m5b_power:
-        # ETS-M5B-POWER-RULES-R1: its own envelope too, so no version or session without the rules plays the game on
-        from game.economy.power_rules import wrap as _power_wrap
-
-        payload = _power_wrap(core, payload)
-    elif core.state.m5c_delivery:
-        # ETS-M5C-D04-SETTLEMENT-A: its own envelope too, so no version or session without it plays the game on
-        from game.economy.delivery_settlement import wrap as _delivery_wrap
-
-        payload = _delivery_wrap(core, payload)
-    elif core.state.m46_resources:
-        # ETS-M46-RESOURCE-DISCOVERY-R1: its own envelope too (never a normal format-6 save)
-        from game.history.resource_discovery import wrap as _resource_wrap
-
-        payload = _resource_wrap(core, payload)
+    # a game with a test setting on is never a normal format-6 save: it gets the envelope of that setting (game.content.saves)
+    payload = _save_desk().wrap(core, payload)
     raw_bytes = msgpack.packb(payload, use_bin_type=True)
     if core.endgame is not None:
         # ETS-M5C-ENDGAME-2100-A: the 2100 record goes around the finished bytes, whatever kind of save they are
@@ -739,110 +552,15 @@ def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
             raise SaveLoadError("저장 데이터를 해독할 수 없습니다. 파일이 손상되었습니다") from exc
         if is_endgame_payload(payload):
             raise SaveLoadError("2100 결산 기록이 두 번 들어 있는 저장입니다(손상)")
-    from game.history import civil_journal as _journal
-
-    if _journal.is_payload(payload) or _journal.raw_marks_envelope(raw_bytes):
-        # ETS-M5A-CIVIL-JOURNAL-R3: a journal envelope is decoded again from the same bytes with a repeated-key check on
-        # every map, so no recorded value can be silently replaced by a later copy of its key. Other saves: unchanged.
-        payload = _journal.strict_unpack(raw_bytes)
-    from game.space import settlement as _settle
-
-    if _settle.is_payload(payload) or _settle.raw_marks_envelope(raw_bytes):
-        # ETS-M5B: a settlement envelope is decoded again with the same repeated-key check (other saves: unchanged)
-        payload = _settle.strict_unpack(raw_bytes)
-    from game.economy import power_rules as _power
-
-    if _power.is_payload(payload) or _power.raw_marks_envelope(raw_bytes):
-        # ETS-M5B power rules: decoded again with the same repeated-key check (other saves: unchanged)
-        payload = _power.strict_unpack(raw_bytes)
-    from game.space import settlement_power as _pair
-
-    if _pair.is_payload(payload) or _pair.raw_marks_envelope(raw_bytes):
-        # ETS-M5B combined tests: decoded again with the same repeated-key check (other saves: unchanged)
-        payload = _pair.strict_unpack(raw_bytes)
-    from game.economy import delivery_settlement as _delivery
-
-    if _delivery.is_payload(payload) or _delivery.raw_marks_envelope(raw_bytes):
-        # ETS-M5C delivery settlement: decoded again with the same repeated-key check (other saves: unchanged)
-        payload = _delivery.strict_unpack(raw_bytes)
-    from game.history import belgium_pilot as _bp
-
-    if _bp.is_payload(payload) or _bp.raw_marks_envelope(raw_bytes):
-        # ETS-M4-6: a pilot envelope is decoded again with the same repeated-key check (other saves: unchanged)
-        payload = _bp.strict_unpack(raw_bytes)
-    from game.history import resource_discovery as _rd
-
-    if _rd.is_payload(payload) or _rd.raw_marks_envelope(raw_bytes):
-        # ETS-M46 resource discovery: decoded again with the same repeated-key check (other saves: unchanged)
-        payload = _rd.strict_unpack(raw_bytes)
-
-    from game.core import experiment_save as _xs
-
-    from game.economy import farm_pilot as _farm
-    from game.diplomacy import treaties as _treaty
-    from game.economy import relief_pilot as _relief
-
+    desk = _save_desk()
+    payload = desk.decode_again(payload, raw_bytes)  # the marks of a strict kind: read once more, no repeated key
+    kind = desk.kind_of(payload)
     player = None
-    farm_player = treaty_player = relief_player = journal_player = pilot_player = settle_player = False
-    resource_player = power_player = delivery_player = False
-    if _rd.is_payload(payload):  # ETS-M46 resource discovery envelope: only a session with the same data
-        payload, player = _rd.unwrap(payload, experiment)
-        resource_player = True
-    elif _bp.is_payload(payload):  # ETS-M4-6 Belgium pilot envelope: only an opted-in pilot session
-        payload, player = _bp.unwrap(payload, experiment)
-        pilot_player = True
-    elif _journal.is_payload(payload):  # ETS-M5A civilian journal envelope: only an opted-in 1957 journal session
-        payload, player = _journal.unwrap(payload, experiment)
-        journal_player = True
-    elif _pair.is_payload(payload):  # ETS-M5B combined envelope: only a session started with both tests
-        payload, player = _pair.unwrap(payload, experiment)
-        settle_player = power_player = True  # both blocks are in their own envelope; the player is found the same way
-    elif _settle.is_payload(payload):  # ETS-M5B settlement envelope: only a session started as the test start
-        _pair.refuse_single(experiment)
-        payload, player = _settle.unwrap(payload, experiment)
-        settle_player = True
-    elif _power.is_payload(payload):  # ETS-M5B power rules envelope: only a session started with the rules
-        _pair.refuse_single(experiment)
-        payload, player = _power.unwrap(payload, experiment)
-        power_player = True
-    elif _delivery.is_payload(payload):  # ETS-M5C delivery settlement envelope: only a session started with it
-        payload, player = _delivery.unwrap(payload, experiment)
-        delivery_player = True
-    elif _relief.is_payload(payload):  # ETS-M45 relief pilot envelope: only an opted-in 1836 relief session
-        payload, player = _relief.unwrap(payload, experiment)
-        relief_player = True
-    elif _farm.is_payload(payload):  # ETS-M43-C farm pilot envelope: only an opted-in 1836 farm-pilot session
-        payload, player = _farm.unwrap(payload, experiment)
-        farm_player = True
-    elif _treaty.is_payload(payload):  # ETS-M44-A treaty pilot envelope: only an opted-in 1836 treaty session
-        payload, player = _treaty.unwrap(payload, experiment)
-        treaty_player = True
-    elif _xs.is_experiment_payload(payload):
-        payload, player = _xs.unwrap(payload, experiment)
-    elif isinstance(payload, dict) and "pol21" in payload:
-        raise SaveLoadError(_xs.MSG_LEGACY_V6)
-    elif isinstance(payload, dict) and "m43_farm" in payload:
-        raise SaveLoadError(_farm.MSG_PLAIN_BLOCK)
-    elif isinstance(payload, dict) and "m44_treaty" in payload:
-        raise SaveLoadError(_treaty.MSG_PLAIN_BLOCK)
-    if not relief_player and isinstance(payload, dict) and "m45_relief" in payload:
-        # a relief block outside its own envelope (a normal save or another experiment's envelope) is never opened
-        raise SaveLoadError(_relief.MSG_PLAIN_BLOCK)
-    if not resource_player and isinstance(payload, dict) and "m46_resources" in payload:
-        # a resource discovery block outside its own envelope is never opened
-        raise SaveLoadError(_rd.MSG_PLAIN_BLOCK)
-    if not journal_player and isinstance(payload, dict) and "m5a_journal" in payload:
-        # a journal block outside its own envelope (a normal save or another experiment's envelope) is never opened
-        raise SaveLoadError(_journal.MSG_PLAIN_BLOCK)
-    if not settle_player and isinstance(payload, dict) and "m5b_settlement" in payload:
-        # a settlement block outside its own envelope (a normal save or another experiment's envelope) is never opened
-        raise SaveLoadError(_settle.plain_block_message(payload["m5b_settlement"]))
-    if not power_player and isinstance(payload, dict) and "m5b_power" in payload:
-        # a power rules block outside its own envelope is never opened
-        raise SaveLoadError(_power.MSG_PLAIN_BLOCK)
-    if not delivery_player and isinstance(payload, dict) and "m5c_delivery" in payload:
-        # a delivery settlement block outside its own envelope is never opened
-        raise SaveLoadError(_delivery.MSG_PLAIN_BLOCK)
+    if kind is not None:  # an envelope: only a session of the same kind opens it
+        payload, player = kind.unwrap(payload, experiment)
+    refused = desk.open_block(kind, payload)
+    if refused is not None:  # the block of a test setting outside its own envelope is never opened
+        raise SaveLoadError(refused)
     _check_payload(payload)
     try:
         state = _decode_state(payload)
@@ -856,6 +574,10 @@ def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
         more = f" 외 {len(errors) - 3}건" if len(errors) > 3 else ""
         raise SaveLoadError("저장 데이터가 맞지 않습니다: " + "; ".join(errors[:3]) + more)
 
+    from game.economy import farm_pilot as _farm
+    from game.history import belgium_pilot as _bp
+
+    pilot_player = kind is not None and kind.id == "history.belgium_pilot"
     if pilot_player or _bp.state_has_pilot(state):
         # ETS-M4-6: before any lookup by code (player, canonical countries) the country code <-> index mappings must
         # match the actual country list; the same check runs again inside check_loaded (core and worker)
@@ -866,28 +588,7 @@ def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
         # a BEL game outside its own envelope (an fd5ac3f candidate save or another format) has no player record
         raise SaveLoadError(_bp.MSG_PLAIN_PILOT)
 
-    if player is None:
-        player_row = -1
-    elif resource_player:
-        player_row = _rd.resolve_player(state, player)
-    elif pilot_player:
-        player_row = _bp.resolve_player(state, player)
-    elif journal_player:
-        player_row = _journal.resolve_player(state, player)
-    elif settle_player:
-        player_row = _settle.resolve_player(state, player)
-    elif power_player:
-        player_row = _power.resolve_player(state, player)
-    elif delivery_player:
-        player_row = _delivery.resolve_player(state, player)
-    elif relief_player:
-        player_row = _relief.resolve_player(state, player)
-    elif farm_player:
-        player_row = _farm.resolve_player(state, player)
-    elif treaty_player:
-        player_row = _treaty.resolve_player(state, player)
-    else:
-        player_row = _xs.resolve_player(state, player)
+    player_row = -1 if player is None else kind.find_player(state, player)
 
     # ETS-M43-C-FARM-OWNER-FIX: a farm-pilot save written before the owner fix can hold a pilot farm that
     # already left the pilot country. Its record was just verified byte for byte (errors() above, else the
@@ -897,8 +598,9 @@ def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
     from game.geo.regions import freeze_static_geography
 
     freeze_static_geography(state)
+    core = None
     try:
-        core = SimulationCore(state)
+        core = SimulationCore(state, getattr(experiment, "modules", None))
         if player is not None:
             core.set_player_country(player_row)
         _bp.check_loaded(core, experiment, envelope=pilot_player)  # ETS-M4-6: the same contract as the UI worker
@@ -929,13 +631,20 @@ def load_save_bytes(compressed: bytes, experiment=None) -> SimulationCore:
         core.create_snapshot()
         state.compute_state_hash()
         # Test-run one week on a copy so a state that only fails inside the tick is caught here.
-        trial = SimulationCore(copy.deepcopy(state))
+        trial = SimulationCore(copy.deepcopy(state), getattr(experiment, "modules", None))
         trial.endgame = core.endgame  # immutable: the trial week makes its own record
-        trial.step_week()
+        try:
+            trial.step_week()
+        except BaseException as exc:
+            trial.abandon(exc)
+            raise
+        trial.close()
         if not np.all(np.isfinite(trial.state.country_treasury)):
             raise ValueError("시험 실행 후 국고가 숫자가 아님")
-    except SaveLoadError:
-        raise
-    except Exception as exc:
+    except BaseException as exc:
+        if core is not None:
+            core.abandon(exc)
+        if isinstance(exc, SaveLoadError) or not isinstance(exc, Exception):
+            raise
         raise SaveLoadError(f"불러온 상태로 게임을 진행할 수 없습니다 ({type(exc).__name__}: {exc})") from exc
     return core

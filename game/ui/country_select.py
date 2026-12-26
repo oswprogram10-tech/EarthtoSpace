@@ -17,11 +17,13 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from game.content.scenarios import DEFAULT_FILE, offered
+
 
 class CountrySelectDialog(QDialog):
     """Select scenario (2035 / 1957) and one of the 6 Great Powers."""
 
-    def __init__(self, scenario_path: str | Path = "data/scenario_2035.json", parent=None) -> None:
+    def __init__(self, scenario_path: str | Path = DEFAULT_FILE, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("SOLARIS — 시나리오 · 플레이 국가 선택")
         self.resize(580, 480)
@@ -42,26 +44,10 @@ class CountrySelectDialog(QDialog):
         scen_row = QHBoxLayout()
         scen_row.addWidget(QLabel("시나리오:"))
         self._scen_combo = QComboBox()
-        base_dir = Path(scenario_path).parent
-        candidates = [
-            ("2035년 태양계 산업화 (M2/M3)", base_dir / "scenario_2035.json"),
-            ("1957년 냉전 우주 경쟁 (M3)", base_dir / "scenario_1957.json"),
-            ("1836년 지구 지도 시작 (M4-2 시험판, 6개국)", base_dir / "scenario_1836.json"),
-        ]
-        from game.history import belgium_pilot  # M4-6: opt-in only (ETS_M46_BELGIUM_PILOT=1), never by default
-
-        if belgium_pilot.enabled():
-            candidates.append(("1836년 벨기에 플레이 파일럿 (M4-6 시험판, 7개국)", base_dir / belgium_pilot.SCENARIO_FILE))
-        for label, p in candidates:
-            if p.exists():
-                self._scen_combo.addItem(label, str(p))
-        from game.space import settlement  # M5-B: opt-in only (ETS_M5B_SETTLEMENT=1), never by default
-
-        p2035 = base_dir / "scenario_2035.json"
-        if settlement.env_offered() and p2035.exists():
-            for site in settlement.SITES:  # Shackleton (uncrewed start), Arcadia (normal start + passengers)
-                self._scen_combo.addItem(site.label, str(p2035))
-                self._scen_combo.setItemData(self._scen_combo.count() - 1, site.variant, 257)
+        for choice in offered(Path(scenario_path).parent):
+            self._scen_combo.addItem(choice.label, str(choice.path))
+            if choice.variant:
+                self._scen_combo.setItemData(self._scen_combo.count() - 1, choice.variant, 257)
         if self._scen_combo.count() == 0:
             self._scen_combo.addItem(str(scenario_path), str(scenario_path))
         self._scen_combo.currentIndexChanged.connect(self._on_scenario_changed)

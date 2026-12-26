@@ -43,7 +43,9 @@ jobs:
             tests/test_m5b_cargo_allocation.py \
             tests/test_m5c_delivery_settlement.py \
             tests/test_m5c_delivery_records.py \
-            tests/test_endgame_settlement.py
+            tests/test_endgame_settlement.py \
+            tests/test_e01_kernel.py tests/test_e01_boundaries.py tests/test_e01_saves.py tests/test_e01_orders.py \
+            tests/test_e01_week.py tests/test_e01_scenarios.py tests/test_e01_modules.py
 
       - name: Upload headless test report
         if: always()
@@ -112,7 +114,8 @@ jobs:
             tests/test_m5c_delivery_settlement_ui.py \
             tests/test_m5c_delivery_press.py tests/test_m5c_delivery_native_input.py \
             tests/test_endgame_settlement_ui.py \
-            tests/test_m5c_save_reentry.py tests/test_m5c_save_name_safety.py tests/test_m5c_save_loader_judgement.py
+            tests/test_m5c_save_reentry.py tests/test_m5c_save_name_safety.py tests/test_m5c_save_loader_judgement.py \
+            tests/test_e01_window.py tests/test_e01_imports.py
 
       - name: Pluto and Charon from plu060 (synthetic files; real-file tests are NOT_RUN without the official file)
         env:
@@ -176,6 +179,9 @@ jobs:
 
       - name: Normal, D04, 2100 and nested saves - way back, explained refusals, no other kind written over (Windows)
         run: pytest -v -rA tests/test_m5c_save_reentry.py tests/test_m5c_save_name_safety.py tests/test_m5c_save_loader_judgement.py tests/test_installer_user_data.py
+
+      - name: Engine and content kept apart - contracts, week, saves, modules, window (Windows)
+        run: pytest -v tests/test_e01_kernel.py tests/test_e01_boundaries.py tests/test_e01_saves.py tests/test_e01_orders.py tests/test_e01_week.py tests/test_e01_scenarios.py tests/test_e01_modules.py tests/test_e01_window.py tests/test_e01_imports.py
 
       - name: Engine 1.0 first opening, cancel and game end during the file check (synthetic files, Windows)
         run: pytest -v tests/test_engine1_cold_open.py
@@ -351,6 +357,25 @@ jobs:
               open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8").write(text)
           sys.exit(1 if bad else 0)
           EOF
+      # ETS-20-E01: a pull request that says "[동작 동일]" (no change of behaviour) in its title must play, refuse, save and open exactly as
+      # its base: every start and test setting, 1836 included. One that changes rules does not say so, and these steps do not run.
+      - name: Same play as the base in every start and setting
+        if: contains(github.event.pull_request.title, '[동작 동일]')
+        env: {PYTHONUTF8: "1", PYTHONPATH: "."}
+        run: |
+          TOOL="$GITHUB_WORKSPACE/tools/e01_compare.py"
+          ../venv-head/$BIN/python "$TOOL" trace --out reports/trace-head.json
+          (cd ../base && ../venv-base/$BIN/python "$TOOL" trace --out trace-base.json)
+          ../venv-head/$BIN/python "$TOOL" diff ../base/trace-base.json reports/trace-head.json | tee reports/same-play.txt
+      - name: Saves of the base open the same in every kind of session
+        if: contains(github.event.pull_request.title, '[동작 동일]')
+        env: {PYTHONUTF8: "1", PYTHONPATH: "."}
+        run: |
+          TOOL="$GITHUB_WORKSPACE/tools/e01_compare.py"
+          (cd ../base && ../venv-base/$BIN/python "$TOOL" saves --write ../base-saves)
+          (cd ../base && ../venv-base/$BIN/python "$TOOL" open --saves ../base-saves --out open-base.json)
+          ../venv-head/$BIN/python "$TOOL" open --saves ../base-saves --out reports/open-head.json
+          ../venv-head/$BIN/python "$TOOL" diff ../base/open-base.json reports/open-head.json | tee reports/same-openings.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -56,7 +56,7 @@ def _old_save_with_waiting_fab(monkeypatch):
     core = _core()
     _order(core, 4, FAB)
     with monkeypatch.context() as m:  # the order as the game before this rule took it
-        m.setattr("game.core.engine.material_without_source", lambda *_a: None)
+        m.setattr("game.content.orders.economy.material_without_source", lambda *_a: None)
         core.step_week()
     assert len(core.state.construction_queue) == 1
     return core
@@ -157,9 +157,9 @@ def test_1957_alloy_building_still_completes():
 
 
 def test_order_refusals_are_told_in_korean():
-    src = (ROOT / "game" / "core" / "engine.py").read_text(encoding="utf-8")
-    branch = src.split("if isinstance(cmd, BuildModuleCommand):")[1].split("elif isinstance(cmd, ChangePMCommand):")[0]
-    codes = set(re.findall(r'_reject\(cmd, "([A-Z_]+)"\)', branch))
+    src = (ROOT / "game" / "content" / "orders" / "economy.py").read_text(encoding="utf-8")
+    branch = src.split("def build_module(sheet: WeekOrders, cmd: BuildModuleCommand)")[1].split("\ndef change_method(")[0]
+    codes = set(re.findall(r'sheet\.reject\(cmd, "([A-Z_]+)"\)', branch))
     assert codes == set(BUILD_REJECT_REASON_TEXT)
     assert all(re.search("[가-힣]", build_reject_text(c)) for c in codes)
     text = build_reject_text(REFUSED)

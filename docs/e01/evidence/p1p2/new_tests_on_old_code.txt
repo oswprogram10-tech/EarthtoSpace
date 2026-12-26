@@ -1,0 +1,16 @@
+수정 전 코드(fc4deb7)에 새 시험만 넣고 돌린 결과: 실패해야 정상
+     56 FAILED tests/test_e01_kernel.py::test_a_job_cannot_change_the_store_whatever_the_value_and_however_it_ends
+      1 FAILED tests/test_e01_kernel.py::test_a_list_that_holds_itself_and_one_shared_by_two_places
+      9 FAILED tests/test_e01_kernel.py::test_a_value_that_cannot_be_kept_apart_is_refused
+      3 FAILED tests/test_e01_kernel.py::test_jobs_that_change_their_inputs_give_one_result_and_one_failure
+      1 FAILED tests/test_e01_kernel.py::test_what_is_committed_shares_nothing_with_an_input_or_another_output
+      2 FAILED tests/test_e01_modules.py::test_a_failed_start_keeps_its_own_reason_when_closing_fails_too
+      1 FAILED tests/test_e01_modules.py::test_a_new_game_that_fails_leaves_nothing_open
+      6 FAILED tests/test_e01_modules.py::test_a_restore_that_fails_leaves_nothing_open_however_often
+      1 FAILED tests/test_e01_modules.py::test_an_interrupted_restore_closes_and_stays_an_interruption
+      1 FAILED tests/test_e01_modules.py::test_files_are_closed_once_last_first_and_one_failure_keeps_no_other_open
+      1 FAILED tests/test_e01_window.py::test_a_game_taken_up_again_after_a_refused_close_still_has_its_files
+      1 FAILED tests/test_e01_window.py::test_a_window_leaves_no_file_of_a_module_open
+kernel:  70 failed, 79 passed in 2.60s 
+modules:  11 failed, 72 passed, 11 errors in 55.75s 
+window:  2 failed, 2 passed in 49.65s 

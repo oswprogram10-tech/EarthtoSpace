@@ -1831,7 +1831,7 @@ def _no_repeated_keys(pairs: list) -> dict:
 def strict_unpack(raw: bytes) -> dict:
     """Decode a settlement save refusing any map with a repeated key (else equal to the normal decode)."""
     import msgpack
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     name = (_raw_site(raw) or SHACKLETON).test_ko
     try:
@@ -1849,7 +1849,7 @@ def is_payload(payload: Any) -> bool:
 
 
 def wrap(core, inner: dict) -> dict:
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     st = core.state
     if not is_on(st):
@@ -1866,7 +1866,7 @@ def wrap(core, inner: dict) -> dict:
 
 
 def unwrap(env: dict, ctx) -> tuple[dict, dict]:
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     site = _site_of_marker("__experiment__", env.get("__experiment__")) \
         or _site_of_marker("__save_format__", env.get("__save_format__")) or SHACKLETON
@@ -1896,7 +1896,7 @@ def unwrap(env: dict, ctx) -> tuple[dict, dict]:
 
 
 def resolve_player(state, player: dict) -> int:
-    from game.core.persistence import SaveLoadError
+    from game.core.errors import SaveLoadError
 
     rows = np.nonzero(np.asarray(state.country_uid, dtype=np.int64) == int(player["uid"]))[0].tolist()
     if len(rows) != 1 or str(state.country_idx_to_code[int(rows[0])]) != player["code"]:

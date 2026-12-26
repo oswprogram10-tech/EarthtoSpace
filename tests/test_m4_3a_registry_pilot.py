@@ -238,7 +238,7 @@ def test_runtime_duplicates_of_the_20_definitions_agree():
 
     assert [(t.idx, t.tech_id, t.era, t.cost, tuple(t.prerequisites), t.track) for t in TECH_CATALOG] == \
            [(t.idx, t.tech_id, t.era, t.cost, tuple(t.prerequisites), t.track) for t in TECH_SPECS]
-    src = (ROOT / "game/core/engine.py").read_text(encoding="utf-8")
+    src = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "game/core/engine.py", *(ROOT / "game/content").rglob("*.py")))
     assert re.findall(r'"(tech\.[a-z0-9_]+)": (\d+),', src) == []
     assert re.findall(r"tech_costs = \(", src) == []
 

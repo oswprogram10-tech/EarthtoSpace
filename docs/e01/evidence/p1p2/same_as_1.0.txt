@@ -1,0 +1,6 @@
+[1.0 7f7f2ba 과 같은 명령으로 진행]
+IDENTICAL: 30 cases, 57813 values compared, 0 differences
+[1.0 이 만든 저장 열기]
+IDENTICAL: 30 cases, 821 values compared, 0 differences
+30 saves 540 openings 252 opened
+장기 점검(CLAUDE.md) 24회: 24회 모두 --assert 통과, 1.0과 출력 같음(시간 줄 제외)
