@@ -57,6 +57,7 @@ class ChangePMCommand(Command):
     target_pm_id: str
     priority: int = PRIORITY_L2
     type_id: int = 2
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         return f"PM:{self.country_id}:{self.facility_id}:{self.target_pm_id}"
@@ -72,6 +73,7 @@ class OpenTradeRouteCommand(Command):
     is_emergency: bool = False
     priority: int = PRIORITY_L2
     type_id: int = 3
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         return (
@@ -86,6 +88,7 @@ class CloseTradeRouteCommand(Command):
     route_id: int
     priority: int = PRIORITY_L2
     type_id: int = 4
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         return f"CLOSE_TRADE:{self.country_id}:{self.route_id}"
@@ -98,6 +101,7 @@ class SetTaxRateCommand(Command):
     pause_construction: bool | None = None
     priority: int = PRIORITY_L3
     type_id: int = 5
+    timeline: int = -1  # E02-SESSION-TAX-R1: as BuildModuleCommand.timeline (not read by the engine)
 
     def to_log_key(self) -> str:
         pause_s = "-" if self.pause_construction is None else str(int(self.pause_construction))
@@ -110,6 +114,7 @@ class StartLawCommand(Command):
     law_id: str
     priority: int = PRIORITY_L3
     type_id: int = 6
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         return f"LAW:{self.country_id}:{self.law_id}"
@@ -121,6 +126,7 @@ class SelectTechCommand(Command):
     tech_id: str
     priority: int = PRIORITY_L4
     type_id: int = 7
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         return f"TECH:{self.country_id}:{self.tech_id}"
@@ -135,6 +141,7 @@ class LaunchMissionCommand(Command):
     target_region_id: int = -1
     priority: int = PRIORITY_L4
     type_id: int = 8
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         if self.launch_site_id == -1 and self.target_region_id == -1:
@@ -172,6 +179,7 @@ class NegotiateLeaseCommand(Command):
     action: str = "SIGN"
     priority: int = PRIORITY_L3
     type_id: int = 10
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         return f"LEASE:{self.country_id}:{self.host_country_id}:{self.host_region_id}:{self.action}:{self.weekly_fee:.0f}"
@@ -252,6 +260,7 @@ class ProposeBillCommand(Command):
     law_id: str
     priority: int = PRIORITY_L3
     type_id: int = 14
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         return f"BILL:{self.country_id}:{self.law_id}"
@@ -265,6 +274,7 @@ class WithdrawBillCommand(Command):
     bill_id: int
     priority: int = PRIORITY_L3
     type_id: int = 15
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         return f"BILLWD:{self.country_id}:{self.bill_id}"
@@ -282,6 +292,7 @@ class ProposeTreatyCommand(Command):
     duration_weeks: int
     priority: int = PRIORITY_L3
     type_id: int = 16
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         return (f"TREATYPROP:{self.country_id}:{self.partner_country_id}:{self.clause_id}:"
@@ -297,6 +308,7 @@ class TreatyActionCommand(Command):
     action: str
     priority: int = PRIORITY_L3
     type_id: int = 17
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         order = {"sign": 0, "decline": 1, "ratify": 2, "withdraw": 3, "terminate": 4}.get(self.action, 9)
@@ -350,6 +362,7 @@ class ProposeCustomsUnionCommand(Command):
     duration_weeks: int = 52
     priority: int = PRIORITY_L3
     type_id: int = 18
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         return (f"CUPROP:{self.country_id}:{','.join(map(str, self.invitee_country_ids))}:{self.cet_rate!r}:"
@@ -367,6 +380,7 @@ class CustomsUnionActionCommand(Command):
     action: str
     priority: int = PRIORITY_L3
     type_id: int = 19
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         order = {"cu_sign": 0, "cu_decline": 1, "cu_ratify": 2, "cu_withdraw": 3, "cu_leave": 4}.get(self.action, 9)
@@ -385,6 +399,7 @@ class RespondMovementCommand(Command):
     categories: tuple[str, ...] = ()
     priority: int = PRIORITY_L3
     type_id: int = 20
+    timeline: int = -1  # E02-SESSION-TAX-R1: as SetTaxRateCommand.timeline
 
     def to_log_key(self) -> str:
         return f"CIVIL:{self.country_id}:{self.movement_id}:{self.response}:{','.join(self.categories)}"

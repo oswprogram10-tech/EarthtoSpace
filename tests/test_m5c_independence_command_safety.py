@@ -182,13 +182,17 @@ def test_success_then_failure_keeps_only_the_new_games_order(win, saves):
 
 
 def test_other_queued_orders_and_orders_not_from_the_window_are_kept(win, saves):
-    """Only the two commands of this task are bound; the pinned legacy contract of the others is unchanged."""
+    """Orders not from the window are kept. E02-SESSION-TAX-R1 (approved 2026-12-26): a tax order of the window is bound to
+    its game too (it used to be kept): the window's 5 is dropped, a tool's 4 is applied (5 would win: it sorts last)."""
     w = win
     assert _load(w, saves / "both.sgs")
-    w._enqueue_ui_command(SetTaxRateCommand(country_id=USA, new_tax_level=4))
+    w._enqueue_ui_command(SetTaxRateCommand(country_id=USA, new_tax_level=5))
+    w.worker.enqueue_command(SetTaxRateCommand(country_id=USA, new_tax_level=4))
     w.worker.enqueue_command(ReleaseRegionCommand(USA, (LUNA,), "DOMINION"))  # a tool or test: no window, no stamp
     assert _load(w, saves / "both.sgs")
     _week(w)
+    applied = [c for c in w.worker._core.executed_commands_history[-1][1] if isinstance(c, SetTaxRateCommand)]
+    assert [(c.country_id, c.new_tax_level) for c in applied if c.country_id == USA] == [(USA, 4)]
     assert int(w.worker._core.state.country_tax_level[USA]) == 4 and _owner(w, LUNA) != USA
 
 
